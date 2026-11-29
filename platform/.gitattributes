@@ -1,0 +1,2 @@
+# Preserve provider Git blob bytes, including their published LF/CRLF choice.
+contracts/upstream/** -text

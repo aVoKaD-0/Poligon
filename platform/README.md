@@ -4,7 +4,9 @@
 
 Реализованы HTTP API, BFF-авторизация, права проектов, immutable версии и планы, credentials, создание и отмена запусков, leases, outbox/inbox, supervisor, отдельные серии оценки, артефакты, SSE, отчёты и сравнение. Go + net/http, PostgreSQL/pgx, grpc-go, NATS JetStream, S3 SDK, OpenTelemetry.
 
-Сквозная работа всего Полигона требует Runner, Environment и Intelligence. В исходном репозитории у них пока только README. Тестовые providers используются исключительно в тестах; приложение не подменяет недоступные сервисы успешными ответами. Wire-контракт validation RPC пока является предложением для согласования с их владельцами. По умолчанию временный адаптер выключен; для согласованного теста предложения задать `VALIDATOR_WIRE_MODE=struct-proposal`. После получения их `.proto` нужен сгенерированный provider client за тем же интерфейсом.
+Environment и Intelligence опубликованы в отдельных ветках. Этап 3 подключает их реальные validators и регистрирует совместимый каталог с новыми simulator/evaluator UUID. Сохраняется явный локальный профиль `VALIDATOR_WIRE_MODE=struct-proposal`; права, SHA и версии проверяются. Тестовые doubles используются только в соответствующих тестах.
+
+Сквозной Runner и обработчик оценки Intelligence относятся к следующим этапам команды. Результаты проверки, точные commits, новые catalog IDs и воспроизводимые команды: [docs/integration-stage3.md](docs/integration-stage3.md). Машинный статус: [docs/integration-status.json](docs/integration-status.json).
 
 ## Локальный запуск
 
@@ -25,7 +27,7 @@ docker compose up --build -d
 - MinIO: API `localhost:9000`, console `localhost:9001`.
 - Environment и Intelligence по умолчанию ожидаются на хосте: `9091` и `9092`.
 
-Без validators можно войти и работать с проектами, агентами и drafts. Публикация сценария и запуск вернут 503 до подключения зависимостей. Frontend в этот образ не входит; `/` не является веб-интерфейсом.
+Включить проверенный профиль и зарегистрировать новые версии: `VALIDATOR_WIRE_MODE=struct-proposal`, затем `go run ./cmd/platform seed-integration`. Без validators можно войти и работать с проектами, агентами и drafts. Публикация сценария и запуск вернут 503 до подключения зависимостей. Frontend в этот образ не входит; `/` не является веб-интерфейсом.
 
 ## Запуск Go на хосте
 
@@ -49,7 +51,8 @@ go run ./cmd/platform serve
 - `contracts/proto/poligon/control/v1/control.proto`: восемь Control RPC.
 - `gen/controlv1`: сгенерированный Go transport.
 - `contracts/schemas`: схемы агента, сценария, ArtifactRef, manifest и assessment.
-- `contracts/catalog`: начальные operator-owned определения, которые должны поддержать providers.
+- `contracts/catalog`: неизменяемый builtin и новый provider-compatible integration catalog с source commits/hashes.
+- `contracts/upstream.lock.json`: точные опубликованные контракты Environment/Intelligence и их Git blob hashes.
 - `contracts/fixtures`: проверяемые transport fixtures; это не результат запуска настоящего агента.
 
 `python3 scripts/contracts.py` обновляет OpenAPI и TypeScript. `make generate` дополнительно требует `protoc`, `protoc-gen-go` и `protoc-gen-go-grpc`. Для входа, скачивания и SSE использовать browser navigation/EventSource: универсальный JSON-клиент не обрабатывает эти потоки.

@@ -1,0 +1,6 @@
+{
+  "missing_or_unknown_or_duplicate_credential": "UNAUTHENTICATED",
+  "platform_calls_simulation": "PERMISSION_DENIED",
+  "runner_calls_validation": "PERMISSION_DENIED",
+  "platform_or_runner_calls_EvaluateSession": "PERMISSION_DENIED"
+}

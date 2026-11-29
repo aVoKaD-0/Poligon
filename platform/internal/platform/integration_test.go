@@ -23,7 +23,7 @@ import (
 
 type fakeValidators struct{ err error }
 
-func (f fakeValidators) ValidateScenario(context.Context, Object) error { return f.err }
+func (f fakeValidators) ValidateScenario(context.Context, Object, Object, Object) error { return f.err }
 func (f fakeValidators) CheckCompatibility(context.Context, Object, []Object, Object) error {
 	return f.err
 }

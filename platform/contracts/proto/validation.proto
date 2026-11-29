@@ -9,4 +9,5 @@ import "google/protobuf/struct.proto";
 // Output: {errors:[{path,code,message}],warnings:[{path,code,message}]}.
 // GetCapabilities input: {version_id,kind,modality,scenario}.
 // Output: {supported:boolean,errors:[],schema_hashes:{...}}.
-// Providers must agree on and implement this subset before integration.
+// The local subset is implemented by the pinned providers in contracts/upstream.lock.json.
+// Production deployment is separate from this explicit local integration profile.

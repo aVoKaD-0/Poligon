@@ -57,6 +57,9 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		return migrations.Apply(ctx, pool)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "seed-integration" {
+		return app.SeedIntegrationCatalog(ctx)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "seed" {
 		return app.SeedCatalog(ctx)
 	}
@@ -78,9 +81,9 @@ func run() error {
 		return app.PurgeExpired(ctx)
 	}
 	if len(os.Args) > 1 && os.Args[1] != "serve" {
-		return errors.New("unknown command; use migrate, seed, quota, verify-artifacts or purge-expired --apply")
+		return errors.New("unknown command; use migrate, seed, seed-integration, quota, verify-artifacts or purge-expired --apply")
 	}
-	// Keep the unagreed validator wire proposal opt-in until provider IDL arrives.
+	// Keep the published Struct subset explicit for the local integration profile.
 	if mode := os.Getenv("VALIDATOR_WIRE_MODE"); mode != "" {
 		if mode != "struct-proposal" {
 			return errors.New("unsupported VALIDATOR_WIRE_MODE")
@@ -95,7 +98,7 @@ func run() error {
 			return e
 		}
 		defer intel.Close()
-		app.Validators = &platform.RemoteValidators{Environment: env, Intelligence: intel, Token: os.Getenv("PLATFORM_SERVICE_TOKEN")}
+		app.Validators = &platform.RemoteValidators{Environment: env, Intelligence: intel, Token: os.Getenv("PLATFORM_SERVICE_TOKEN"), Catalog: pool}
 	}
 	if cfg.OIDCIssuer != "" {
 		work, cancel := context.WithTimeout(ctx, 10*time.Second)

@@ -27,7 +27,7 @@ import (
 )
 
 type Validators interface {
-	ValidateScenario(context.Context, Object) error
+	ValidateScenario(context.Context, Object, Object, Object) error
 	CheckCompatibility(context.Context, Object, []Object, Object) error
 }
 type App struct {

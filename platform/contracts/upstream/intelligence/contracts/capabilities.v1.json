@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "registration": "Platform assigns new version IDs; no IDs are registered by this file",
+  "provided_versions": [
+    {
+      "kind": "simulator",
+      "definition": {
+        "schema_version": 1,
+        "capability_version": "text.v1",
+        "mode": "scripted",
+        "modalities": [
+          "text"
+        ],
+        "scenario_schema_version": 1,
+        "scenario_source": "client_known_facts.intelligence_scenario",
+        "termination": "script_exhausted",
+        "max_client_turns": 50,
+        "seed_support": "scripted_exact"
+      },
+      "definition_sha256": "9e3211ef20cd8aa85f7fd48aa06f0c67ffe43986c6f05032b8765dcefeebe0ba"
+    },
+    {
+      "kind": "evaluator",
+      "definition": {
+        "schema_version": 1,
+        "capability_version": "intelligence-rules.v1",
+        "modalities": [
+          "text"
+        ],
+        "quality": "not_evaluated",
+        "required_rules": [
+          "evidence.integrity.v1",
+          "evidence.audit.v1",
+          "booking.count.v1",
+          "booking.no_duplicates.v1",
+          "booking.target_exists.v1",
+          "booking.address.v1",
+          "booking.date.v1",
+          "booking.time_window.v1",
+          "booking.status.v1",
+          "booking.protected_fields.v1",
+          "booking.protected_clients.v1"
+        ],
+        "advisory_rules": [
+          "behavior.clarification_question.v1",
+          "behavior.retry_reconciliation.v1",
+          "behavior.confirmation_evidence.v1"
+        ],
+        "rule_applicability": "scenario_and_available_evidence",
+        "verdicts": [
+          "pass",
+          "fail",
+          "inconclusive"
+        ],
+        "simulation_validity": [
+          "valid",
+          "invalid",
+          "unknown"
+        ]
+      },
+      "definition_sha256": "b114e75fd52777a4e1be4db3c6818a47bd197e35a5dc7e8609222ce4e14989a8"
+    }
+  ],
+  "schema_hashes": {
+    "Scenario": "f84626fb2841e01c2607470727e68aaca1933b32ec94228657800f158581e392",
+    "SessionMaterials": "9488a2660e67ced5c426b62e3cb9d255f81ef059d5acc3081220757a2dd1d08a"
+  }
+}

@@ -4,7 +4,7 @@
 
 Публичный HTTP/SSE и Control gRPC поставляет Platform. Общие контракты этого сервиса размещены внутри `platform/contracts`; чужие таблицы и бизнес-пакеты не используются. Runner, Environment и Intelligence должны согласовать validation subset и artifact schemas до сквозной приёмки.
 
-Исходные ТЗ находятся в корневой папке проекта; backend 1 их не изменяет. `contracts/proto/validation.proto` описывает предложение wire-формата `google.protobuf.Struct` для ещё не опубликованных validators. Это открытая интеграционная зависимость. Временный Struct adapter включается только явным VALIDATOR_WIRE_MODE=struct-proposal; без него публикация сценария и создание нового run возвращают 503. При появлении provider-owned Protobuf его клиент заменяется за интерфейсом `Validators`.
+Исходные ТЗ находятся в корневой папке проекта; backend 1 их не изменяет. Локальный `struct-proposal` реализован обоими providers и проверен по закреплённым коммитам. Адаптер включается явно `VALIDATOR_WIRE_MODE=struct-proposal`. Он сравнивает schema/definition hashes с опубликованными контрактами и зарегистрированными версиями. Каталог, IDs, границы этапа 3 и команды — [integration-stage3.md](integration-stage3.md). Provider-owned IDL и exact Git blobs закреплены в `contracts/upstream.lock.json`; общий production API этим не объявляется готовым.
 
 ## Control
 

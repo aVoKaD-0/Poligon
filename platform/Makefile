@@ -1,4 +1,4 @@
-.PHONY: test integration lint build contracts generate up down
+.PHONY: test integration lint build contracts generate generate-providers seed-integration up down
 
 test:
 	go test -race ./...
@@ -21,3 +21,8 @@ up:
 	docker compose up --build -d
 down:
 	docker compose down
+
+generate-providers:
+	sh scripts/generate_provider_client.sh
+seed-integration:
+	go run ./cmd/platform seed-integration

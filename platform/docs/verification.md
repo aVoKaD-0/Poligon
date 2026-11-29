@@ -19,3 +19,7 @@ Docker daemon в текущей среде отсутствует, поэтом�
 Тест `Test20ConcurrentExecutionClaimsAndReadLatency` создаёт два runs по десять сессий, одновременно получает двадцать leases и выполняет 100 последовательных авторизованных REST reads. Он измеряет orchestration/read path при активных назначениях, а не исполнение разговоров и не нагрузку providers. Порог SLA не задан. Последний запуск: Mac17,2, 10 CPU, 16 GiB RAM; Go 1.27.2, Darwin arm64, PostgreSQL 17.6, NATS 2.11.9, race detector включён. Финальный прогон: p50=0.607 мс, p95=0.668 мс, p99=0.952 мс. Предыдущий прогон на том же стенде: p50=0.963 мс, p95=6.057 мс, p99=18.928 мс; кэш и фоновая нагрузка между прогонами не контролировались. Это однократный локальный замер, не SLA и не общий benchmark Полигона.
 
 Собранный standalone binary также проверен настоящими HTTP-запросами на loopback: health, local login/me, создание/чтение проекта, создание/redaction credentials, logout и отзыв сессии. Контейнерный smoke остаётся отдельной непроведённой проверкой.
+
+## Дополнение 29.11.2026 — этап 3
+
+Пройдены 24 теста с race detector без пропусков на настоящих Environment/Intelligence, PostgreSQL/NATS и MinIO из закреплённого source tag. Выполнены HTTP publication/run и scoped registry/finalization проверки. Старое ограничение об отсутствии Docker относится к прогону 30.10; в текущей проверке Docker доступен. Полного shared Runner/evaluation пути по-прежнему нет. Подробности и границы: [integration-stage3.md](integration-stage3.md), машинный результат — integration-status.json.

@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "component": "platform",
+  "stage": 3,
+  "stage_state": "completed_catalog_validation_and_registry_checks",
+  "verified_date": "2026-11-29",
+  "provided_interfaces": [
+    {
+      "name": "Provider validation and version/schema hash verification",
+      "version": "local struct-proposal",
+      "contract_paths": [
+        "platform/contracts/proto/validation.proto",
+        "platform/contracts/upstream.lock.json"
+      ],
+      "fixture_paths": [
+        "platform/contracts/fixtures/scenario-integration.v1.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Immutable registered integration catalog and seed-integration command",
+      "version": "local-text.v1",
+      "contract_paths": [
+        "platform/contracts/catalog/integration.v1.json"
+      ],
+      "fixture_paths": [
+        "platform/contracts/catalog/integration.v1.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Control artifact registration/resolution for scoped producers",
+      "version": "poligon.control.v1",
+      "contract_paths": [
+        "platform/contracts/proto/poligon/control/v1/control.proto",
+        "platform/contracts/schemas/artifact-ref.json",
+        "platform/contracts/schemas/execution-manifest.json",
+        "platform/contracts/schemas/assessment.json"
+      ],
+      "fixture_paths": [
+        "platform/contracts/upstream/environment/contracts/fixtures/snapshot.json",
+        "platform/contracts/upstream/environment/contracts/fixtures/audit.ndjson"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Shared Runner execution, NATS evaluation worker and report acceptance",
+      "version": "future stage 7",
+      "contract_paths": [],
+      "fixture_paths": [],
+      "state": "not_implemented"
+    }
+  ],
+  "dependencies": [
+    {
+      "component": "environment",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "Environment",
+      "commit": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
+      "contracts": [
+        {
+          "path": "environment/contracts/proto/poligon/environment/v1/environment.proto",
+          "sha256": "ccdb954f2c2744ebeff361e7d4de316e9afc9bf3741b143a9b7f4b95810daba4"
+        },
+        {
+          "path": "environment/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "environment/contracts/schemas/finalization.json",
+          "sha256": "df3d501bef6ae95140fdbf724ceca8fc77d00d676995a3d84aae3796889101e2"
+        },
+        {
+          "path": "environment/contracts/fixtures/snapshot.json",
+          "sha256": "98f470acc6aabb8d47deee8612455b7b894c5a46ef719919d6ec1a21d28ad1c9"
+        },
+        {
+          "path": "environment/contracts/fixtures/audit.ndjson",
+          "sha256": "a9d8a0f9292e57498784d635a877c08d0c8f64d403dbf0bed08dc4c3c800bd7c"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-request.json",
+          "sha256": "ce78cdb9efe8dfa9c41f7220fdf5a071f8b6a3f8f3b8fdec8e3631a37d50c053"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-response.json",
+          "sha256": "e0c2924b0cf38903b5cc04c6b7491eb4acbcdfb846f4563bd1fe20d4953aff75"
+        },
+        {
+          "path": "environment/contracts/fixtures/capabilities-request.json",
+          "sha256": "12ac0ac64c02da25087fc3656a5e83287b38566b973e637689722692648b8aac"
+        },
+        {
+          "path": "environment/contracts/fixtures/capabilities-response.json",
+          "sha256": "0ca0e1dfac64e96685a70399eb0d85ab1442706ed08df99c4bdccb4ddb586ecc"
+        },
+        {
+          "path": "environment/contracts/fixtures/open-request.json",
+          "sha256": "99e28db849d5a79348d3995b69caad56967b151cf97de4b5b94fac5a9f58a96f"
+        },
+        {
+          "path": "environment/contracts/fixtures/open-response.json",
+          "sha256": "9d8413149314fb16fc9cb2c3b99b72f352fe1892268f28f1c2c6190272d1fa71"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-request.json",
+          "sha256": "c08f74b84e7252f340800e1ad8d4b13546477baeae3ed0b94812e99289df1e2b"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-response.json",
+          "sha256": "af90110bd6af75ce5f58913563736637209a5c51a587a70b5ceaff805b48c969"
+        }
+      ]
+    },
+    {
+      "component": "intelligence",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "feature/ml-intelligence",
+      "commit": "c16819d0823e792049fa24958414e4f6e6139f43",
+      "contracts": [
+        {
+          "path": "intelligence/contracts/proto/poligon/intelligence/v1/intelligence.proto",
+          "sha256": "3415f2250816efae63565d9b105473fac9dcbddc03935a6f8736a260eaa9aaa7"
+        },
+        {
+          "path": "intelligence/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "intelligence/contracts/capabilities.v1.json",
+          "sha256": "f73a311d2ba8fe9a9dfb7f9285ba5b5738af9c2c618f9f3c00b47c41d10e5e45"
+        },
+        {
+          "path": "intelligence/contracts/schemas/Scenario.json",
+          "sha256": "3273abd2147295259936531f64a5e185eb9d2a9cc1f40f23c006cc92f97c13fe"
+        },
+        {
+          "path": "intelligence/contracts/schemas/SessionMaterials.json",
+          "sha256": "0fd35e3d85226db45875f61f2a601ff5e6360fbad6d2b95fe0ebf09c539d6948"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/validate-request.json",
+          "sha256": "21eae06d68e3e8658c5e3c00d8c9f39808a35eb4052422a778d735fdc21e8c77"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/validate-response.json",
+          "sha256": "e0c2924b0cf38903b5cc04c6b7491eb4acbcdfb846f4563bd1fe20d4953aff75"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/validate-error-response.json",
+          "sha256": "ea4e3b40a9c44ebac9423d8bb8b8889b314dfa840ab91342b20b254221e48c51"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/auth-errors.json",
+          "sha256": "acb6727397be6ad59dd1dae01bb8219077f9568267be4e38bba238b50ddb78d7"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/capabilities-simulator-response.json",
+          "sha256": "116592caa57732b30ca536e399c2dc40fc52e09acc6d7ae49e453f999bc3434f"
+        },
+        {
+          "path": "intelligence/contracts/fixtures/integration/capabilities-evaluator-response.json",
+          "sha256": "650fb09d50f8b82524a55b04508d6e536f0c0808d3e87476111c5ca6a17717a1"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "Full Go regression and provider suite",
+      "command": "python3.12 scripts/verify_providers.py --repository /path/to/Poligon --python /path/to/python --minio-binary /path/to/minio",
+      "result": "passed",
+      "mode": "real",
+      "reason": "24 top-level tests passed with race detector, no skipped tests. Includes actual Environment and Python Intelligence processes, PostgreSQL 17.6/NATS 2.11.9 containers and native MinIO from RELEASE.2025-04-22T22-12-26Z. Individual original tests also use explicitly named doubles; provider checks are separated below."
+    },
+    {
+      "name": "Publication and run through HTTP and real providers",
+      "command": "go test -race -count=1 ./internal/platform -run TestPublishedProviderValidatorsAndCatalog",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Real HTTP server from the first authenticated request, no fake validators. Supported publication/run, rejected template/version/modality/initial orders/old simulator, immutable draft on upstream auth/network failure, registered-definition/schema hash comparison."
+    },
+    {
+      "name": "Published Environment finalization and S3 registry",
+      "command": "go test -race -count=1 ./internal/platform -run TestPublishedEnvironmentFinalizationAndRegistry",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Actual Environment HTTP/gRPC and Platform TCP Control with PostgreSQL/MinIO. HTTP 504 after save, opening replay, stable finalization refs, JSON snapshot and NDJSON audit/finalization marker, signed reads and SHA/size/MIME checks. Runner/evaluator are contract-driving harness clients; no real Runner or ML worker is claimed."
+    },
+    {
+      "name": "Registry negative boundaries",
+      "command": "go test -race -count=1 ./internal/platform -run TestPublishedEnvironmentFinalizationAndRegistry",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Different producer kind/attempt/evaluation/MIME and missing authentication rejected. Corrupted staging bytes do not enter artifact_index. No object-storage credentials are returned to evaluator."
+    },
+    {
+      "name": "Original orchestration, BFF, SSE and artifact unit regressions",
+      "command": "go test -race -count=1 ./...",
+      "result": "passed",
+      "mode": "test_double",
+      "reason": "Existing contract fakes and fake S3 are retained only in their original unit/integration tests. These are not proof of shared end-to-end acceptance."
+    },
+    {
+      "name": "Compiled registration CLI",
+      "command": "platform migrate; platform seed; platform seed-integration; platform seed-integration",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Fresh disposable PostgreSQL database; five immutable catalog rows, including all three shared fixture IDs/hashes. Identical replay succeeds and old builtin rows remain."
+    },
+    {
+      "name": "Exact provider Git blobs and generated descriptor import",
+      "command": "python3 scripts/snapshot_providers.py --repository /path/to/Poligon; go test ./contracts -run TestPinnedProviderBlobs",
+      "result": "passed",
+      "mode": "real",
+      "reason": "All source snapshots compared against exact git show commit:path bytes; Environment generated client imports the canonical Platform Control descriptor."
+    },
+    {
+      "name": "Static checks and build",
+      "command": "go vet ./...; go build ./cmd/platform",
+      "result": "passed",
+      "mode": "real",
+      "reason": "No Go dependency updates or public wire-field changes."
+    },
+    {
+      "name": "Shared buggy/fixed/invalid simulation to report",
+      "command": "Run shared published components after stages 4-6",
+      "result": "not_run",
+      "mode": "real",
+      "reason": "Future Platform stage 7; connected Runner and NATS evaluation worker are not yet published."
+    }
+  ],
+  "blocked_by": [
+    {
+      "component": "intelligence",
+      "interface": "Scenario export using the published Platform integration catalog",
+      "status": "blocked_missing_dependency",
+      "reason": "Future stage 4: Intelligence c16819d0823e792049fa24958414e4f6e6139f43 explicitly leaves its old export as a demo until this catalog is published. Stage 3 is complete; the new fixture is now available for its next commit."
+    },
+    {
+      "component": "runner",
+      "interface": "Connected Intelligence simulation and Environment opening/finalization",
+      "status": "blocked_missing_dependency",
+      "reason": "Future stages 5/7: runner@75f2454a5ebdf8527fc316c51f9003599d301389 has no connected SimulatorFactory and crm.Finalize returns ErrUnsupported."
+    },
+    {
+      "component": "intelligence",
+      "interface": "NATS evaluation worker and registered Runner material consumption",
+      "status": "blocked_missing_dependency",
+      "reason": "Future stages 6/7: provider stage 2 publishes RPCs and definitions, not a worker. Shared report acceptance and Runner failed/cancelled evidence projection are not started."
+    }
+  ],
+  "run_instructions": {
+    "readme": "docs/integration-stage3.md",
+    "env_template": ".env.example"
+  },
+  "source_hash_method": "SHA-256 of exact git show <commit>:<path> blob bytes; no text normalization",
+  "catalog_fixture": "platform/contracts/catalog/integration.v1.json",
+  "registration_command": "go run ./cmd/platform seed-integration",
+  "limits": [
+    "Only current Platform stage 3 is complete. Full product integration is not claimed.",
+    "Native MinIO was built from the exact official release tag because registry image downloads were rejected. The Go-get binary reports DEVELOPMENT.GOGET.",
+    "No complete shared Runner/Intelligence worker profile or production/mTLS deployment was run."
+  ]
+}

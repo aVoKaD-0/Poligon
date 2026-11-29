@@ -13,10 +13,13 @@ import (
 	"github.com/poligon/platform/contracts"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
+	"math"
 )
 
 var schemas = func() map[string]*jsonschema.Schema {
@@ -129,6 +132,7 @@ func ValidateAssessment(d Object) error {
 type RemoteValidators struct {
 	Environment, Intelligence *grpc.ClientConn
 	Token                     string
+	Catalog                   Queryer
 }
 
 func ValidatorConnection(c Config, address string) (*grpc.ClientConn, error) {
@@ -160,49 +164,69 @@ func (v *RemoteValidators) call(ctx context.Context, conn *grpc.ClientConn, path
 	ctx, c := context.WithTimeout(ctx, 3*time.Second)
 	defer c()
 	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+v.Token)
+	if !safeStructNumbers(protoObject(input)) {
+		return nil, invalid("Struct integer exceeds exact JSON representation")
+	}
 	in, e := structpb.NewStruct(protoObject(input))
 	if e != nil {
 		return nil, invalid("Invalid validator request")
 	}
 	out := &structpb.Struct{}
 	if e = conn.Invoke(ctx, path, in, out); e != nil {
-		return nil, fail(503, "DEPENDENCY_UNAVAILABLE", "Validator unavailable")
+		switch status.Code(e) {
+		case codes.InvalidArgument:
+			return nil, invalid("Provider rejected the validation request")
+		case codes.Unauthenticated, codes.PermissionDenied:
+			return nil, fail(503, "DEPENDENCY_AUTH_FAILED", "Validator service authentication failed")
+		default:
+			return nil, fail(503, "DEPENDENCY_UNAVAILABLE", "Validator unavailable")
+		}
 	}
 	o := out.AsMap()
+	rows, ok := o["errors"].([]any)
+	if !ok {
+		return nil, fail(503, "INVALID_PROVIDER_RESPONSE", "Validator response lacks errors array")
+	}
+	for _, raw := range rows {
+		issue, ok := raw.(map[string]any)
+		if !ok || str(issue, "path") == "" || str(issue, "code") == "" || str(issue, "message") == "" {
+			return nil, fail(503, "INVALID_PROVIDER_RESPONSE", "Invalid provider validation issue")
+		}
+	}
 	if rows, ok := o["errors"].([]any); ok && len(rows) > 0 {
 		return nil, &APIError{422, "VALIDATION_ERROR", "Внешний validator отклонил definition", Object{"errors": rows}}
 	}
 	return o, nil
 }
-func (v *RemoteValidators) ValidateScenario(ctx context.Context, d Object) error {
+func (v *RemoteValidators) ValidateScenario(ctx context.Context, d, environment, simulator Object) error {
 	if _, e := v.call(ctx, v.Environment, "/poligon.environment.v1.EnvironmentService/ValidateTemplate", d); e != nil {
 		return e
 	}
-	_, e := v.call(ctx, v.Intelligence, "/poligon.intelligence.v1.IntelligenceService/ValidateScenario", d)
-	return e
+	if _, e := v.call(ctx, v.Intelligence, "/poligon.intelligence.v1.IntelligenceService/ValidateScenario", d); e != nil {
+		return e
+	}
+	if e := v.checkCapability(ctx, "environment", d, environment); e != nil {
+		return e
+	}
+	return v.checkCapability(ctx, "intelligence", d, simulator)
 }
 func (v *RemoteValidators) CheckCompatibility(ctx context.Context, agent Object, scenarios []Object, evaluator Object) error {
-	for _, s := range scenarios {
-		d := sub(s, "definition")
-		if e := v.ValidateScenario(ctx, d); e != nil {
+	for _, scenario := range scenarios {
+		d := sub(scenario, "definition")
+		project := str(scenario, "project_id")
+		environment, e := v.catalogVersion(ctx, project, str(d, "environment_version_id"), "environment")
+		if e != nil {
 			return e
 		}
-		for _, provider := range []struct {
-			conn              *grpc.ClientConn
-			path, field, kind string
-		}{{v.Environment, "/poligon.environment.v1.EnvironmentService/GetCapabilities", "environment_version_id", "environment"}, {v.Intelligence, "/poligon.intelligence.v1.IntelligenceService/GetCapabilities", "simulator_version_id", "simulator"}, {v.Intelligence, "/poligon.intelligence.v1.IntelligenceService/GetCapabilities", "evaluator_version_id", "evaluator"}} {
-			id := str(d, provider.field)
-			if provider.kind == "evaluator" {
-				id = str(evaluator, "id")
-			}
-			o, e := v.call(ctx, provider.conn, provider.path, Object{"version_id": id, "kind": provider.kind, "modality": d["modality"], "scenario": d})
-			if e != nil {
-				return e
-			}
-			supported, ok := o["supported"].(bool)
-			if !ok || !supported {
-				return invalid("Capability is not supported: " + provider.kind)
-			}
+		simulator, e := v.catalogVersion(ctx, project, str(d, "simulator_version_id"), "simulator")
+		if e != nil {
+			return e
+		}
+		if e = v.ValidateScenario(ctx, d, environment, simulator); e != nil {
+			return e
+		}
+		if e = v.checkCapability(ctx, "intelligence", d, evaluator); e != nil {
+			return e
 		}
 	}
 	return nil
@@ -216,16 +240,23 @@ func (a *App) SeedCatalog(ctx context.Context) error {
 	if e = json.Unmarshal(b, &rows); e != nil {
 		return e
 	}
+	return a.seedVersions(ctx, rows)
+}
+func (a *App) seedVersions(ctx context.Context, rows []Object) error {
 	return a.DB.Tx(ctx, func(tx pgx.Tx) error {
 		for _, v := range rows {
 			_, h, e := canonical(v["definition"])
 			if e != nil {
 				return e
 			}
-			var old string
-			e = tx.QueryRow(ctx, "SELECT definition_sha256 FROM versions WHERE id=$1", str(v, "id")).Scan(&old)
+			if claimed := str(v, "definition_sha256"); claimed != "" && claimed != h {
+				return invalid("Catalog definition checksum mismatch")
+			}
+			var old, oldKind string
+			var global bool
+			e = tx.QueryRow(ctx, "SELECT definition_sha256,kind,project_id IS NULL FROM versions WHERE id=$1", str(v, "id")).Scan(&old, &oldKind, &global)
 			if e == nil {
-				if old != h {
+				if old != h || oldKind != str(v, "kind") || !global {
 					return conflict("Catalog definition changed under existing id")
 				}
 				continue
@@ -251,4 +282,24 @@ func validateArtifactSchema(kind string, v Object) error {
 		return &APIError{422, "INVALID_ARTIFACT", "Артефакт не соответствует schema v1", Object{"validation": e.Error()}}
 	}
 	return nil
+}
+
+func safeStructNumbers(value any) bool {
+	switch n := value.(type) {
+	case float64:
+		return !math.IsNaN(n) && !math.IsInf(n, 0) && (math.Trunc(n) != n || math.Abs(n) <= 9007199254740991)
+	case map[string]any:
+		for _, v := range n {
+			if !safeStructNumbers(v) {
+				return false
+			}
+		}
+	case []any:
+		for _, v := range n {
+			if !safeStructNumbers(v) {
+				return false
+			}
+		}
+	}
+	return true
 }

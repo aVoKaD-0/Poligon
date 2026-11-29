@@ -513,15 +513,18 @@ func (a *App) publish(w http.ResponseWriter, r *http.Request) (any, error) {
 		if str(d, "dataset_item_id") != str(resource, "dataset_item_id") {
 			return nil, invalid("dataset_item_id должен совпадать с каталогом сценария")
 		}
-		for _, k := range []string{"environment", "simulator"} {
-			if _, e = a.published(ctx, p, str(d, k+"_version_id"), k); e != nil {
-				return nil, e
-			}
+		environment, e := a.published(ctx, p, str(d, "environment_version_id"), "environment")
+		if e != nil {
+			return nil, e
+		}
+		simulator, e := a.published(ctx, p, str(d, "simulator_version_id"), "simulator")
+		if e != nil {
+			return nil, e
 		}
 		if a.Validators == nil {
 			return nil, fail(503, "DEPENDENCY_UNAVAILABLE", "Validators не настроены")
 		}
-		if e = a.Validators.ValidateScenario(ctx, d); e != nil {
+		if e = a.Validators.ValidateScenario(ctx, d, environment, simulator); e != nil {
 			return nil, e
 		}
 	}

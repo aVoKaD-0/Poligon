@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "path": "/template_id",
+      "code": "UNSUPPORTED",
+      "message": "Expected published Environment field-service"
+    }
+  ],
+  "warnings": []
+}
