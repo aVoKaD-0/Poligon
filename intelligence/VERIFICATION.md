@@ -1,5 +1,10 @@
 # Фактически выполненная проверка
 
+Это исторический отчёт первоначального MVP от 11.11.2026. Актуальные результаты
+этапа 2 от 29.11.2026 находятся в INTEGRATION-STAGE2.md и docs/integration-status.json.
+Указанное в конце отсутствие push/PR относится только к моменту первоначальной
+проверки; позднее MVP был опубликован и создан PR #1.
+
 11.11.2026, Windows, CPython 3.12.14, зависимости requirements.lock.
 Ветка feature/ml-intelligence от origin/main (ba3fd80). Проверены также исходники
 origin/platform, origin/runner, origin/Environment; они не объединялись.

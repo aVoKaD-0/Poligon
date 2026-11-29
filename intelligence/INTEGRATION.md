@@ -1,5 +1,11 @@
 # Точки интеграции для backend
 
+**Обновление этапа 2:** действующий интеграционный профиль, роли/токены, definitions
+и fixtures описаны в [INTEGRATION-STAGE2.md](INTEGRATION-STAGE2.md). Ниже сохранено
+первоначальное предложение MVP; сведения об одном токене, demo UUID и формате
+материалов относятся к standalone. NATS worker и адаптер настоящих материалов
+по-прежнему являются следующими, ещё не реализованными этапами.
+
 Это предложение provider-owned v1. Реализованный Python gRPC проверен локальным
 Python-клиентом. Подключения к production Runner, Control, брокеру и artifact registry
 пока нет. Исходные версии и общие схемы: `REPOSITORY_REVIEW.md`, `contracts/upstream.lock.json`.

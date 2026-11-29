@@ -25,6 +25,8 @@ def main():
     for model in (Scenario, SessionMaterials, Assessment, Action, Finding, FindingLabel, HumanScore, Measurements, QualityOutput):
         (target / f"{model.__name__}.json").write_text(json.dumps(model.model_json_schema(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print("Generated protobuf bindings and v1 JSON schemas")
+    from generate_integration_fixtures import main as fixtures
+    fixtures()
 
 
 if __name__ == "__main__":

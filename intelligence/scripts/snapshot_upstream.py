@@ -7,15 +7,20 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "platform": "2fe2700620c946e236377c79886e511743d7608c",
-    "runner": "75f2454",
-    "environment": "c9932fea7eca48d6fccb2e06a997478c8c59da62",
+    "runner": "75f2454a5ebdf8527fc316c51f9003599d301389",
+    "environment": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
 }
 FILES = {
     "platform": ["platform/contracts/schemas/assessment.json", "platform/contracts/schemas/scenario.json",
         "platform/contracts/schemas/execution-manifest.json", "platform/contracts/schemas/artifact-ref.json",
-        "platform/contracts/proto/poligon/control/v1/control.proto", "platform/contracts/proto/validation.proto"],
+        "platform/contracts/proto/poligon/control/v1/control.proto", "platform/contracts/proto/validation.proto",
+        "platform/contracts/catalog/builtin.v1.json", "platform/internal/platform/validation.go"],
     "runner": ["runner/contracts/proto/poligon/control/v1/control.proto"],
-    "environment": ["environment/pkg/api/models.go"],
+    "environment": ["environment/pkg/api/models.go", "environment/contracts/proto/poligon/environment/v1/environment.proto",
+        "environment/contracts/proto/poligon/control/v1/control.proto", "environment/contracts/schemas/finalization.json",
+        "environment/contracts/fixtures/validate-request.json", "environment/contracts/fixtures/validate-response.json",
+        "environment/contracts/fixtures/finalize-request.json", "environment/contracts/fixtures/finalize-response.json",
+        "environment/contracts/fixtures/snapshot.json", "environment/contracts/fixtures/audit.ndjson"],
 }
 
 

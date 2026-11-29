@@ -9,6 +9,10 @@ import "google/protobuf/struct.proto";
 // JSON bytes are UTF-8, schema_version=1 and governed by contracts/schemas/*.json.
 // Every call needs a deadline and Bearer service metadata. Reuse the exact payload
 // on retry. Identity is scope (including attempt) + operation identity below.
+// Local integration profile: Platform token may call ValidateScenario/GetCapabilities;
+// Runner token may call OpenSimulation/NextClientAction/CloseSimulation.
+// EvaluateSession is standalone-only until the separately assigned evaluation worker.
+// Provider definitions: contracts/capabilities.v1.json. No method/field numbers changed.
 message OpenSimulationRequest {
   poligon.control.v1.ExecutionContext context = 1;
   string request_id = 2;

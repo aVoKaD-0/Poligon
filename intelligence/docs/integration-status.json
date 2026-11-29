@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "component": "intelligence",
+  "stage": 2,
+  "stage_state": "completed_provider_interfaces",
+  "verified_date": "2026-11-29",
+  "provided_interfaces": [
+    {
+      "name": "IntelligenceService.OpenSimulation/NextClientAction/CloseSimulation",
+      "version": "poligon.intelligence.v1 / text.v1",
+      "contract_paths": [
+        "intelligence/contracts/proto/poligon/intelligence/v1/intelligence.proto",
+        "intelligence/contracts/proto/poligon/control/v1/control.proto"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/open-request.json",
+        "intelligence/contracts/fixtures/integration/open-response.json",
+        "intelligence/contracts/fixtures/integration/next-request.json",
+        "intelligence/contracts/fixtures/integration/next-response.json",
+        "intelligence/contracts/fixtures/integration/finish-response.json",
+        "intelligence/contracts/fixtures/integration/close-request.json",
+        "intelligence/contracts/fixtures/integration/close-response.json",
+        "intelligence/contracts/fixtures/integration/intelligence.v1.protoset"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "IntelligenceService.ValidateScenario/GetCapabilities",
+      "version": "struct-proposal / text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/contracts/proto/poligon/intelligence/v1/intelligence.proto",
+        "intelligence/contracts/capabilities.v1.json",
+        "intelligence/contracts/schemas/Scenario.json",
+        "intelligence/contracts/schemas/SessionMaterials.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/validate-request.json",
+        "intelligence/contracts/fixtures/integration/validate-response.json",
+        "intelligence/contracts/fixtures/integration/validate-error-response.json",
+        "intelligence/contracts/fixtures/integration/capabilities-simulator-request.json",
+        "intelligence/contracts/fixtures/integration/capabilities-simulator-response.json",
+        "intelligence/contracts/fixtures/integration/capabilities-evaluator-request.json",
+        "intelligence/contracts/fixtures/integration/capabilities-evaluator-response.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Method-scoped Platform/Runner integration authentication",
+      "version": "local.integration.v1",
+      "contract_paths": [
+        "intelligence/INTEGRATION-STAGE2.md",
+        "intelligence/.env.integration.example",
+        "intelligence/src/poligon_intelligence/rpc_config.py"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/auth-errors.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Provider-owned simulator/evaluator version definitions (not catalog registrations)",
+      "version": "text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/contracts/capabilities.v1.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/fixture-info.json"
+      ],
+      "state": "implemented"
+    },
+    {
+      "name": "NATS evaluation worker and registered Runner/Environment material consumption",
+      "version": "future integration stage 6",
+      "contract_paths": [],
+      "fixture_paths": [],
+      "state": "not_implemented"
+    }
+  ],
+  "dependencies": [
+    {
+      "component": "platform",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "platform",
+      "commit": "2fe2700620c946e236377c79886e511743d7608c",
+      "contracts": [
+        {
+          "path": "platform/contracts/schemas/assessment.json",
+          "sha256": "7e3d0bdba2aee1b3bd7209ffecaadc55adde9be5cfc05ac4a57619638a81ebf4"
+        },
+        {
+          "path": "platform/contracts/schemas/scenario.json",
+          "sha256": "21c58ec545f9fcfdd3d405d68c635716afc9ec8e50ee82d727d997d02ee738a4"
+        },
+        {
+          "path": "platform/contracts/schemas/execution-manifest.json",
+          "sha256": "47f3212829252533edc1dcd29b365bd0671de3d5bd0620b5966ffd05ff3d78ba"
+        },
+        {
+          "path": "platform/contracts/schemas/artifact-ref.json",
+          "sha256": "9b50e6d37244cc9e040e26945afb76f31e32734f4ebc35e0908f3bd9e3e235b4"
+        },
+        {
+          "path": "platform/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "platform/contracts/proto/validation.proto",
+          "sha256": "c37ef32f2cc3fc3b2cce944fdade220d7fab2780132626634ddb0c936fa36a9c"
+        },
+        {
+          "path": "platform/contracts/catalog/builtin.v1.json",
+          "sha256": "a16e562223eb187d78b536034a6e17ec4a4cbf878cc8864b1b5fba3a30735521"
+        },
+        {
+          "path": "platform/internal/platform/validation.go",
+          "sha256": "34facf31d577de3c31624f8b72165d814b9f5a686a39cd316a16d32c9a81b490"
+        }
+      ]
+    },
+    {
+      "component": "environment",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "Environment",
+      "commit": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
+      "contracts": [
+        {
+          "path": "environment/pkg/api/models.go",
+          "sha256": "dd8b91f851ca7a0a2f9bfd6b270276de224cb06ec30e2f9d727a2599f590ebeb"
+        },
+        {
+          "path": "environment/contracts/proto/poligon/environment/v1/environment.proto",
+          "sha256": "ccdb954f2c2744ebeff361e7d4de316e9afc9bf3741b143a9b7f4b95810daba4"
+        },
+        {
+          "path": "environment/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "environment/contracts/schemas/finalization.json",
+          "sha256": "df3d501bef6ae95140fdbf724ceca8fc77d00d676995a3d84aae3796889101e2"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-request.json",
+          "sha256": "ce78cdb9efe8dfa9c41f7220fdf5a071f8b6a3f8f3b8fdec8e3631a37d50c053"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-response.json",
+          "sha256": "e0c2924b0cf38903b5cc04c6b7491eb4acbcdfb846f4563bd1fe20d4953aff75"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-request.json",
+          "sha256": "c08f74b84e7252f340800e1ad8d4b13546477baeae3ed0b94812e99289df1e2b"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-response.json",
+          "sha256": "af90110bd6af75ce5f58913563736637209a5c51a587a70b5ceaff805b48c969"
+        },
+        {
+          "path": "environment/contracts/fixtures/snapshot.json",
+          "sha256": "98f470acc6aabb8d47deee8612455b7b894c5a46ef719919d6ec1a21d28ad1c9"
+        },
+        {
+          "path": "environment/contracts/fixtures/audit.ndjson",
+          "sha256": "a9d8a0f9292e57498784d635a877c08d0c8f64d403dbf0bed08dc4c3c800bd7c"
+        }
+      ]
+    },
+    {
+      "component": "runner",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "runner",
+      "commit": "75f2454a5ebdf8527fc316c51f9003599d301389",
+      "contracts": [
+        {
+          "path": "runner/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "9e47decc2984f5a23e0f61b91e76e9c4a4db1b330384641ec71dd28d8a532845"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "Full Python regression suite, including original business logic and new profile",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "result": "passed",
+      "mode": "test_double",
+      "reason": "67 tests passed. Business data and model providers are test fixtures; real TCP RPC coverage is identified separately below. No product rules or evaluator aggregation were rewritten."
+    },
+    {
+      "name": "Python integration RPC authentication, validation, lifecycle and isolation",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "result": "passed",
+      "mode": "real",
+      "reason": "The suite starts actual gRPC server/client TCP endpoints. Verified full method-role matrix, distinct/missing/duplicate/unknown tokens, startup rejection, safe Struct numbers as validation errors, configured versions without demo fallback, step replay/conflict, attempt isolation, deadlines and cancellation. Registry registration is not part of this check."
+    },
+    {
+      "name": "Published Go RemoteValidators and Go simulation wire client to Python process",
+      "command": ".venv/Scripts/python.exe scripts/verify_go_clients.py",
+      "result": "passed",
+      "mode": "real",
+      "reason": "TestPublishedIntelligenceProvider and four subtests passed against a separate Python server process. Uses unchanged RemoteValidators.call/canonical from pinned Platform in an isolated ignored export, dynamic messages from our published descriptor set, and test-only configured UUIDs. Verifies both validators, meaningful input errors, all three simulation RPCs, exact retries, scope/role/deadline errors, and provider definition hashes against Platform RFC8785 canonicalization. No Platform DB/catalog, actual Runner factory, CRM execution, NATS or storage is involved."
+    },
+    {
+      "name": "Exact upstream contract bytes and lock integrity",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Snapshots and SHA-256 lock are compared with exact provider Git blobs. Fixed published Runner Control snapshot mismatch; .gitattributes disables text conversion for upstream snapshots. Runtime artifact bytes are never normalized."
+    },
+    {
+      "name": "Original five-case timeout-after-save demonstration",
+      "command": ".venv/Scripts/python.exe -m poligon_intelligence.cli demo --output output/demo-stage2",
+      "result": "passed",
+      "mode": "test_double",
+      "reason": "buggy=fail/agent_defect; fixed=pass/success; missing-state, invalid-simulation and infrastructure remain inconclusive with separate categories."
+    },
+    {
+      "name": "Python module compilation",
+      "command": ".venv/Scripts/python.exe -m compileall -q src scripts examples",
+      "result": "passed",
+      "mode": "real",
+      "reason": ""
+    },
+    {
+      "name": "Shared registered catalog, execution-to-evaluation and report API acceptance",
+      "command": "Run the shared integration profile after stages 3-6 are published",
+      "result": "not_run",
+      "mode": "real",
+      "reason": "Future stages: provider-compatible Platform catalog, connected Runner, normalized registered materials and NATS evaluation worker are not yet available together."
+    }
+  ],
+  "blocked_by": [
+    {
+      "component": "platform",
+      "interface": "Published registered simulator/evaluator catalog matching Intelligence provider definitions",
+      "status": "blocked_missing_dependency",
+      "reason": "Next Intelligence stage 4 only. platform@2fe2700620c946e236377c79886e511743d7608c contains old scripted.v1/deterministic.v1 definitions and different rules. Platform must publish NEW UUIDs, exact definitions/hashes, source Intelligence commit and registration command. Stage 2 definitions are now supplied; demo export remains standalone."
+    },
+    {
+      "component": "runner",
+      "interface": "Connected SimulatorFactory, Environment attempts/finalization and simulation.status journal records",
+      "status": "blocked_missing_dependency",
+      "reason": "Future Intelligence stage 6 only. runner@75f2454a5ebdf8527fc316c51f9003599d301389 has no connected Intelligence client, crm.Finalize returns ErrUnsupported and the new journal validity contract has not been published. The evaluation worker/material adapter stage has not started."
+    }
+  ],
+  "run_instructions": {
+    "readme": "INTEGRATION-STAGE2.md",
+    "env_template": ".env.integration.example"
+  },
+  "source_hash_method": "sha256 of exact provider Git blob bytes from git show <full-commit>:<repository-relative-path>; upstream snapshots are marked -text",
+  "limitations": [
+    "Only Intelligence provider stage 2 is complete. This is not a claim of full product integration or catalog registration.",
+    "Local loopback transport only; standalone mode and its one-token demo behavior remain separate.",
+    "Integration profile supports the published scripted simulator definition. Live LLM is not checked or enabled by that definition.",
+    "EvaluateSession remains standalone-only; Platform/Runner role tokens cannot call it in integration profile.",
+    "Fixture UUIDs are test-only and explicitly unregistered. Actual version IDs come from the future published Platform catalog.",
+    "Initial orders remain unsupported in the shared Environment/Runner profile; no new bootstrap or ML features were added."
+  ]
+}

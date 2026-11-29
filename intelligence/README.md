@@ -4,9 +4,14 @@
 оценка диалога, доказательства, группировка дефектов и расчёт метрик. Работает без
 внешних моделей, API-ключей и платных сервисов. Python 3.12, пакет 0.1.0.
 
-**Статус:** локальный MVP. Демо использует явно обозначенные имитаторы Environment
-и двух версий агента. Platform, Runner, CRM, NATS и frontend этим модулем не
-заменяются. Полная интеграция с Go пока не проверена.
+**Статус:** локальный MVP и серверный этап 2 интеграции. Добавлен отдельный профиль
+с правами Platform/Runner и опубликованными definitions/fixtures. Подключение
+общего каталога Platform, SimulatorFactory Runner и NATS worker оценки ещё впереди.
+Демо по-прежнему использует явно обозначенные имитаторы Environment и агента.
+
+Актуальный запуск интеграционного профиля и передача следующему разработчику:
+[INTEGRATION-STAGE2.md](INTEGRATION-STAGE2.md), машинный статус —
+[docs/integration-status.json](docs/integration-status.json).
 
 Исследование веток и брифа: [REPOSITORY_REVIEW.md](REPOSITORY_REVIEW.md).
 Точки интеграции и ограничения: [INTEGRATION.md](INTEGRATION.md).
@@ -125,8 +130,9 @@ schemas сохраняются в Git. Генератор использует �
 protoc -I contracts/proto --go_out=paths=source_relative:gen --go-grpc_out=paths=source_relative:gen poligon/control/v1/control.proto poligon/intelligence/v1/intelligence.proto
 ```
 
-Версии Go plugins выбирает backend-команда. Генерация Go и подключение к Runner
-пока не проверялись. Open/Next/Close/Evaluate — предложение API.
+Версии Go plugins выбирает backend-команда. Подключение SimulatorFactory Runner
+пока не выполнено; отдельная реальная Go → Python проверка описана в INTEGRATION-STAGE2.md.
+Open/Next/Close сохранены как provider-owned v1; EvaluateSession относится к standalone.
 
 ## Заменяемая модель
 
@@ -173,13 +179,14 @@ examples/                gRPC клиент
 
 ## Git и публикация
 
-Сейчас ветка и изменения находятся только на этом компьютере. Push не выполнялся.
-После публикации origin/feature/ml-intelligence её увидят пользователи с доступом
-к репозиторию. Для закрытого репозитория участникам нужен доступ. Pull Request
-позволит команде проверить изменения до объединения с main.
+Базовый MVP опубликован в origin/feature/ml-intelligence, создан
+[Pull Request #1](https://github.com/aVoKaD-0/Poligon/pull/1). Интеграционные дополнения
+публикуются в той же ветке; точный опубликованный SHA проверяется по GitHub.
+Для закрытого репозитория участникам нужен доступ. Pull Request позволяет проверить
+изменения до объединения с main.
 
-Следующие команды предназначены для **отдельно разрешённой публикации**, сейчас
-они не выполнялись. Включены только изменения Intelligence:
+Следующие команды — памятка публикации очередных согласованных правок. Включаются
+только изменения Intelligence; существующий PR обновляется после push этой ветки:
 
 ```powershell
 Set-Location 'C:\Users\User\Documents\ChatGPT\Poligon\poligon-repo'
@@ -187,16 +194,12 @@ git switch feature/ml-intelligence
 git status --short
 git add intelligence
 git diff --cached --check
-git commit -m "feat(intelligence): add local text simulation and evidence-based evaluation MVP"
+git commit -m "feat(intelligence): add role-scoped integration RPC and provider fixtures"
 git push -u origin feature/ml-intelligence
-gh pr create --repo aVoKaD-0/Poligon --base main --head feature/ml-intelligence --title "Intelligence: local text MVP" --body-file intelligence/PR_DESCRIPTION.md
 ```
 
-GitHub CLI (`gh`) в PATH сейчас не обнаружен. После push можно открыть
-[создание PR](https://github.com/aVoKaD-0/Poligon/compare/main...feature/ml-intelligence)
-и вставить PR_DESCRIPTION.md. До публикации нужны настроенные Git identity и GitHub
-authentication. Команда проверяет PR и общие контракты; участник с нужными правами
-объединяет его на GitHub. В main ничего не объединялось, force push не использовался.
+Команда проверяет PR и общие контракты; участник с нужными правами объединяет его
+на GitHub. В main в рамках этой задачи ничего не объединяется, force push не используется.
 После merge: `git switch main`, затем `git pull --ff-only origin main`.
 
 [О проекте](../README.md)

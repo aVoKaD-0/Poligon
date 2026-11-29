@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 
 from .analysis import Measurements, cluster, findings, freeze, metrics, verify_frozen
@@ -49,8 +50,9 @@ def main():
     verify.add_argument("manifest")
     verify.add_argument("--scenarios", nargs="+")
     server = sub.add_parser("serve")
-    server.add_argument("--bind", default="127.0.0.1:50053")
-    server.add_argument("--db", default="output/intelligence.sqlite3")
+    server.add_argument("--profile", choices=["standalone", "integration"], default=os.environ.get("INTELLIGENCE_PROFILE", "standalone"))
+    server.add_argument("--bind")
+    server.add_argument("--db")
     server.add_argument("--insecure-local", action="store_true")
     server.add_argument("--ollama-model")
     args = parser.parse_args()
@@ -91,7 +93,8 @@ def main():
     elif args.command == "serve":
         from .grpc_server import serve
         from .providers import OllamaProvider
-        serve(args.bind, args.db, args.insecure_local, OllamaProvider(args.ollama_model) if args.ollama_model else None)
+        serve(args.bind, args.db, args.insecure_local, OllamaProvider(args.ollama_model) if args.ollama_model else None,
+              profile=args.profile)
 
 
 if __name__ == "__main__":
