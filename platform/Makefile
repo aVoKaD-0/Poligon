@@ -1,4 +1,4 @@
-.PHONY: test integration lint build contracts generate generate-providers seed-integration up down
+.PHONY: test integration lint build contracts generate generate-providers seed-integration up down demo demo-linux
 
 test:
 	go test -race ./...
@@ -26,3 +26,10 @@ generate-providers:
 	sh scripts/generate_provider_client.sh
 seed-integration:
 	go run ./cmd/platform seed-integration
+
+demo:
+	go run ./cmd/frontend-demo
+
+DEMO_GOARCH ?= amd64
+demo-linux:
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(DEMO_GOARCH) go build -trimpath -ldflags='-s -w' -o bin/frontend-demo-linux-$(DEMO_GOARCH) ./cmd/frontend-demo

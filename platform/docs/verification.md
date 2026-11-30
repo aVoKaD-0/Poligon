@@ -23,3 +23,14 @@ Docker daemon в текущей среде отсутствует, поэтом�
 ## Дополнение 29.11.2026 — этап 3
 
 Пройдены 24 теста с race detector без пропусков на настоящих Environment/Intelligence, PostgreSQL/NATS и MinIO из закреплённого source tag. Выполнены HTTP publication/run и scoped registry/finalization проверки. Старое ограничение об отсутствии Docker относится к прогону 30.10; в текущей проверке Docker доступен. Полного shared Runner/evaluation пути по-прежнему нет. Подробности и границы: [integration-stage3.md](integration-stage3.md), машинный результат — integration-status.json.
+
+## Демонстрационный API фронтенда — 30.11.2026
+
+Отдельный `cmd/frontend-demo` подготовлен по запросу временных заглушок. Это не этап 7 общей интеграции. Поставщик интерфейса: `poligon-frontend@b0159fef9e5ad346efa75977bc7c0ff3602b219e`, файлы `frontend/src/api/poligon.ts` и `frontend/src/types/poligon.ts`.
+
+- `go test -race -count=1 ./internal/frontenddemo ./cmd/frontend-demo`: 4 теста прошли. Проверены все 24 сочетания сценарий/агент, этапы queued/running/terminal, ответы по OpenAPI JSON Schema, ошибки входов, неизвестный run, CORS, конкурентные запросы, предел истории и раздача статики через TCP.
+- `go test -race -count=1 ./...` и `go vet ./...` прошли. Прежние проверки, требующие DB/NATS, без соответствующих env пропускаются; общий интеграционный стенд не запускался повторно.
+- Собран статический Linux amd64 бинарник. Он запущен в отдельном локальном контейнере с лимитом 512 МБ; опубликованный TypeScript-клиент фронтенда проверил catalog/history/start/report, queued → running → passed и 404. Для выполнения в Node удалены только TypeScript-типы и подставлен локальный base URL вместо Vite env.
+- В том же процессе проверена раздача index.html и API. На удалённый сервер ничего не загружалось; запуск выполняет пользователь.
+
+Контракт и команды передачи: `FRONTEND-DEMO.md`, `contracts/openapi/frontend-demo.v1.json`. Все результаты демонстрационные, в общей приёмке Runner/Intelligence не учитываются.

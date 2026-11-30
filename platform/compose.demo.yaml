@@ -1,0 +1,11 @@
+services:
+  frontend-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile.demo
+    ports:
+      - "8000:8000"
+    environment:
+      HTTP_ADDR: 0.0.0.0:8000
+      DEMO_ALLOWED_ORIGINS: ${DEMO_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    restart: unless-stopped
