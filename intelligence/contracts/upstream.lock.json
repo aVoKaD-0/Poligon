@@ -1,43 +1,58 @@
 [
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/schemas/assessment.json",
     "sha256": "7e3d0bdba2aee1b3bd7209ffecaadc55adde9be5cfc05ac4a57619638a81ebf4"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/schemas/scenario.json",
     "sha256": "21c58ec545f9fcfdd3d405d68c635716afc9ec8e50ee82d727d997d02ee738a4"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/schemas/execution-manifest.json",
     "sha256": "47f3212829252533edc1dcd29b365bd0671de3d5bd0620b5966ffd05ff3d78ba"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/schemas/artifact-ref.json",
     "sha256": "9b50e6d37244cc9e040e26945afb76f31e32734f4ebc35e0908f3bd9e3e235b4"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/proto/poligon/control/v1/control.proto",
     "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/proto/validation.proto",
-    "sha256": "c37ef32f2cc3fc3b2cce944fdade220d7fab2780132626634ddb0c936fa36a9c"
+    "sha256": "265fe40bac3b2a7b033e468dac95515d7145d8d64d2ae73500aec786f506cfbb"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/contracts/catalog/builtin.v1.json",
     "sha256": "a16e562223eb187d78b536034a6e17ec4a4cbf878cc8864b1b5fba3a30735521"
   },
   {
-    "commit": "2fe2700620c946e236377c79886e511743d7608c",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
     "path": "platform/internal/platform/validation.go",
-    "sha256": "34facf31d577de3c31624f8b72165d814b9f5a686a39cd316a16d32c9a81b490"
+    "sha256": "3ba70b16f65024f8cd4a7173504cab8bca812d4c6d4f41e0c29a04474b2721f1"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/contracts/catalog/integration.v1.json",
+    "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+    "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/internal/platform/integration_catalog.go",
+    "sha256": "b121d4945089fb137b3f336ed51e7ebea44551155355cfa7fb306d0219ae6929"
   },
   {
     "commit": "75f2454a5ebdf8527fc316c51f9003599d301389",

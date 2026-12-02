@@ -1,5 +1,5 @@
 {
-  "version_id": "afbe5007-a9a6-5526-9231-b12a14c8f487",
+  "version_id": "06fe46b7-028e-57e5-afe0-b17c83396a96",
   "kind": "simulator",
   "modality": "text",
   "scenario": {
@@ -104,7 +104,7 @@
         }
       }
     },
-    "simulator_version_id": "afbe5007-a9a6-5526-9231-b12a14c8f487",
+    "simulator_version_id": "06fe46b7-028e-57e5-afe0-b17c83396a96",
     "fault_rules": [
       {
         "fault_type": "timeout_after_save",

@@ -1,10 +1,26 @@
 {
   "schema_version": 1,
   "component": "intelligence",
-  "stage": 2,
-  "stage_state": "completed_provider_interfaces",
-  "verified_date": "2026-11-29",
+  "stage": 4,
+  "stage_state": "completed_catalog_scenario_export",
+  "verified_date": "2026-12-02",
   "provided_interfaces": [
+    {
+      "name": "Scenario export and integration configuration bound to the published Platform catalog",
+      "version": "local-text.v1 / field-service.v1 / text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/scripts/export_platform_scenarios.py",
+        "intelligence/src/poligon_intelligence/scenario_export.py",
+        "intelligence/src/poligon_intelligence/platform_catalog.py",
+        "intelligence/contracts/upstream/platform/contracts/catalog/integration.v1.json",
+        "intelligence/src/poligon_intelligence/data/platform-source.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/validate-request.json",
+        "intelligence/contracts/upstream/platform/contracts/fixtures/scenario-integration.v1.json"
+      ],
+      "state": "verified_real"
+    },
     {
       "name": "IntelligenceService.OpenSimulation/NextClientAction/CloseSimulation",
       "version": "poligon.intelligence.v1 / text.v1",
@@ -81,7 +97,7 @@
       "component": "platform",
       "repository": "https://github.com/aVoKaD-0/Poligon",
       "branch": "platform",
-      "commit": "2fe2700620c946e236377c79886e511743d7608c",
+      "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
       "contracts": [
         {
           "path": "platform/contracts/schemas/assessment.json",
@@ -105,7 +121,7 @@
         },
         {
           "path": "platform/contracts/proto/validation.proto",
-          "sha256": "c37ef32f2cc3fc3b2cce944fdade220d7fab2780132626634ddb0c936fa36a9c"
+          "sha256": "265fe40bac3b2a7b033e468dac95515d7145d8d64d2ae73500aec786f506cfbb"
         },
         {
           "path": "platform/contracts/catalog/builtin.v1.json",
@@ -113,7 +129,19 @@
         },
         {
           "path": "platform/internal/platform/validation.go",
-          "sha256": "34facf31d577de3c31624f8b72165d814b9f5a686a39cd316a16d32c9a81b490"
+          "sha256": "3ba70b16f65024f8cd4a7173504cab8bca812d4c6d4f41e0c29a04474b2721f1"
+        },
+        {
+          "path": "platform/contracts/catalog/integration.v1.json",
+          "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+        },
+        {
+          "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+          "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+        },
+        {
+          "path": "platform/internal/platform/integration_catalog.go",
+          "sha256": "b121d4945089fb137b3f336ed51e7ebea44551155355cfa7fb306d0219ae6929"
         }
       ]
     },
@@ -180,80 +208,97 @@
   ],
   "checks": [
     {
-      "name": "Full Python regression suite, including original business logic and new profile",
-      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "name": "Full Python regression suite and catalog/export tests",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
       "result": "passed",
       "mode": "test_double",
-      "reason": "67 tests passed. Business data and model providers are test fixtures; real TCP RPC coverage is identified separately below. No product rules or evaluator aggregation were rewritten."
+      "reason": "80 tests passed. Business fixtures and model doubles remain explicit. Added exact catalog/hash/definition/schema checks, resource binding, initial-order refusal, no partial export, config defaults/old override refusal and exact source-export byte regression."
     },
     {
-      "name": "Python integration RPC authentication, validation, lifecycle and isolation",
-      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "name": "Actual Python integration-profile RPC regression",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
       "result": "passed",
       "mode": "real",
-      "reason": "The suite starts actual gRPC server/client TCP endpoints. Verified full method-role matrix, distinct/missing/duplicate/unknown tokens, startup rejection, safe Struct numbers as validation errors, configured versions without demo fallback, step replay/conflict, attempt isolation, deadlines and cancellation. Registry registration is not part of this check."
+      "reason": "The full suite also starts actual TCP gRPC endpoints for role permissions, lifecycle, retry/conflict, isolation, validation, deadline and cancellation. Target registry/catalog registration is not part of this test."
     },
     {
-      "name": "Published Go RemoteValidators and Go simulation wire client to Python process",
+      "name": "Actual exported scenario through published Platform and both providers",
       "command": ".venv/Scripts/python.exe scripts/verify_go_clients.py",
       "result": "passed",
       "mode": "real",
-      "reason": "TestPublishedIntelligenceProvider and four subtests passed against a separate Python server process. Uses unchanged RemoteValidators.call/canonical from pinned Platform in an isolated ignored export, dynamic messages from our published descriptor set, and test-only configured UUIDs. Verifies both validators, meaningful input errors, all three simulation RPCs, exact retries, scope/role/deadline errors, and provider definition hashes against Platform RFC8785 canonicalization. No Platform DB/catalog, actual Runner factory, CRM execution, NATS or storage is involved."
+      "reason": "TestPublishedIntelligenceProvider and five subtests passed. The CLI export is checked by real Platform ValidateDefinition/IntegrationCatalog/RemoteValidators, actual Environment binary and separate Python integration server with catalog defaults. Checks all three definition/schema hashes, old builtin rejection, existing simulation wire lifecycle, roles and deadlines. No target database, NATS, S3, real Runner factory or evaluation worker is claimed."
     },
     {
-      "name": "Exact upstream contract bytes and lock integrity",
-      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -v",
+      "name": "Wheel includes the exact published runtime catalog resources",
+      "command": ".venv/Scripts/python.exe scripts/verify_package_resources.py",
       "result": "passed",
       "mode": "real",
-      "reason": "Snapshots and SHA-256 lock are compared with exact provider Git blobs. Fixed published Runner Control snapshot mismatch; .gitattributes disables text conversion for upstream snapshots. Runtime artifact bytes are never normalized."
+      "reason": "Built ordinary wheel and compared all three packaged JSON resources byte-for-byte; source commit/catalog/fixture hashes are preserved."
     },
     {
-      "name": "Original five-case timeout-after-save demonstration",
-      "command": ".venv/Scripts/python.exe -m poligon_intelligence.cli demo --output output/demo-stage2",
+      "name": "Exact source snapshots and catalog registration fixture hashes",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
       "result": "passed",
-      "mode": "test_double",
-      "reason": "buggy=fail/agent_defect; fixed=pass/success; missing-state, invalid-simulation and infrastructure remain inconclusive with separate categories."
+      "mode": "real",
+      "reason": "All upstream snapshots are compared against provider Git blobs. Runtime catalog metadata includes the exact published Platform SHA/path/hash. Go source copies are exported with ls-tree/cat-file to avoid Windows archive line-ending changes to go:embed schema bytes. Runtime artifacts are not normalized."
     },
     {
-      "name": "Python module compilation",
+      "name": "Compile Python modules",
       "command": ".venv/Scripts/python.exe -m compileall -q src scripts examples",
       "result": "passed",
       "mode": "real",
       "reason": ""
     },
     {
-      "name": "Shared registered catalog, execution-to-evaluation and report API acceptance",
-      "command": "Run the shared integration profile after stages 3-6 are published",
+      "name": "Shared Runner to NATS evaluation worker to report acceptance",
+      "command": "Run published shared components after stages 5-6",
       "result": "not_run",
       "mode": "real",
-      "reason": "Future stages: provider-compatible Platform catalog, connected Runner, normalized registered materials and NATS evaluation worker are not yet available together."
+      "reason": "Runner stage 5 has not been published at checked heads; Intelligence stage 6 worker/material adapter is not started. Stage 4 is export/configuration readiness, not full product acceptance."
     }
   ],
   "blocked_by": [
     {
-      "component": "platform",
-      "interface": "Published registered simulator/evaluator catalog matching Intelligence provider definitions",
-      "status": "blocked_missing_dependency",
-      "reason": "Next Intelligence stage 4 only. platform@2fe2700620c946e236377c79886e511743d7608c contains old scripted.v1/deterministic.v1 definitions and different rules. Platform must publish NEW UUIDs, exact definitions/hashes, source Intelligence commit and registration command. Stage 2 definitions are now supplied; demo export remains standalone."
-    },
-    {
       "component": "runner",
       "interface": "Connected SimulatorFactory, Environment attempts/finalization and simulation.status journal records",
       "status": "blocked_missing_dependency",
-      "reason": "Future Intelligence stage 6 only. runner@75f2454a5ebdf8527fc316c51f9003599d301389 has no connected Intelligence client, crm.Finalize returns ErrUnsupported and the new journal validity contract has not been published. The evaluation worker/material adapter stage has not started."
+      "reason": "Next external stage 5 / prerequisite for our stage 6. runner@75f2454a5ebdf8527fc316c51f9003599d301389 still has no connected Intelligence SimulatorFactory, crm.Finalize returns ErrUnsupported and simulation.status records are not published. Our stage 4 is complete; NATS worker and real material consumption are not started."
     }
   ],
   "run_instructions": {
-    "readme": "INTEGRATION-STAGE2.md",
+    "readme": "INTEGRATION-STAGE4.md",
     "env_template": ".env.integration.example"
   },
   "source_hash_method": "sha256 of exact provider Git blob bytes from git show <full-commit>:<repository-relative-path>; upstream snapshots are marked -text",
   "limitations": [
-    "Only Intelligence provider stage 2 is complete. This is not a claim of full product integration or catalog registration.",
-    "Local loopback transport only; standalone mode and its one-token demo behavior remain separate.",
-    "Integration profile supports the published scripted simulator definition. Live LLM is not checked or enabled by that definition.",
-    "EvaluateSession remains standalone-only; Platform/Runner role tokens cannot call it in integration profile.",
-    "Fixture UUIDs are test-only and explicitly unregistered. Actual version IDs come from the future published Platform catalog.",
-    "Initial orders remain unsupported in the shared Environment/Runner profile; no new bootstrap or ML features were added."
-  ]
+    "Intelligence stages 2 and 4 are complete, not the shared execution/evaluation pipeline.",
+    "Catalog IDs come from the published Platform registration fixture. Its presence in an arbitrary target DB must be established by the normal Platform seed-integration command; this export does not register rows.",
+    "Default dataset_item_id is a template identity. Bind the real scenario resource ID returned by Platform before publishing its version. The export manifest explicitly marks resource binding and non-publication.",
+    "Local loopback transport only, scripted integration profile and separate standalone profile; no new model or business-rule changes.",
+    "Initial orders remain unsupported in the common profile. NATS evaluation worker/material adapter awaits published Runner stage 5.",
+    "Environment validation is tested against its actual binary; its Control/storage finalization path is not called by this stage 4 check."
+  ],
+  "catalog_source": {
+    "schema_version": 1,
+    "repository": "https://github.com/aVoKaD-0/Poligon",
+    "branch": "platform",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "contracts": [
+      {
+        "path": "platform/contracts/catalog/integration.v1.json",
+        "resource": "platform-integration.v1.json",
+        "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+      },
+      {
+        "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+        "resource": "scenario-integration.v1.json",
+        "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+      }
+    ]
+  },
+  "version_ids": {
+    "environment": "a0000000-0000-4000-8000-000000000001",
+    "simulator": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+    "evaluator": "18034ff5-9403-579b-a9b3-696992b60d7e"
+  }
 }

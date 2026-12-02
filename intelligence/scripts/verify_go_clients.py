@@ -1,12 +1,11 @@
 """Real published Go consumer -> actual Python integration-profile process.
 
-Exports pinned Platform into ignored output, adds only a verification fixture there,
-and uses its existing RemoteValidators/canonical code and dependencies unchanged.
-No database, storage, NATS or shared-catalog registration is claimed by this probe.
+Exports pinned providers into ignored output and starts actual Environment/Intelligence.
+Uses Platform's existing validator, catalog and canonical code unchanged. No database,
+storage, NATS or target-catalog registration is claimed by this probe.
 """
 from contextlib import closing
 import hashlib
-import io
 import json
 import os
 from pathlib import Path
@@ -14,51 +13,100 @@ import secrets
 import socket
 import subprocess
 import sys
-import tarfile
 import time
 
 import grpc
+from poligon_intelligence.platform_catalog import load_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
-PLATFORM = "2fe2700620c946e236377c79886e511743d7608c"
+
+
+def export_component(commit, component, destination):
+    """Export exact blobs. git archive can apply Windows working-tree conversion,
+    changing go:embed schema bytes and producing a false provider hash mismatch.
+    No registered runtime artifacts are read or normalized here.
+    """
+    tree = subprocess.check_output(["git", "ls-tree", "-r", "-z", "--full-tree", commit, "--", component], cwd=ROOT.parent)
+    entries = []
+    for item in tree.split(b"\x00"):
+        if not item:
+            continue
+        metadata, name = item.split(b"\t", 1)
+        mode, kind, oid = metadata.split()
+        target = (destination / name.decode("utf-8")).resolve()
+        if mode not in {b"100644", b"100755"} or kind != b"blob" or not target.is_relative_to(destination.resolve()):
+            raise ValueError("unsupported or unsafe provider source entry")
+        entries.append((oid, target, mode))
+    if not entries:
+        raise ValueError("provider source component is missing")
+    raw = subprocess.check_output(["git", "cat-file", "--batch"], cwd=ROOT.parent,
+                                  input=b"".join(oid + b"\n" for oid, _, _ in entries))
+    offset = 0
+    for expected, target, mode in entries:
+        end = raw.index(b"\n", offset)
+        oid, kind, size = raw[offset:end].split()
+        start, length = end + 1, int(size)
+        if oid != expected or kind != b"blob" or raw[start + length:start + length + 1] != b"\n":
+            raise ValueError("invalid Git blob export")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw[start:start + length])
+        if os.name != "nt" and mode == b"100755":
+            target.chmod(target.stat().st_mode | 0o111)
+        offset = start + length + 1
 
 
 def main():
+    shared = load_catalog()
+    platform_commit = shared.source["commit"]
+    lock = json.loads((ROOT / "contracts/upstream.lock.json").read_text())
+    environment_commit = next(row["commit"] for row in lock if row["path"].startswith("environment/"))
     output = ROOT / "output/go-clients"
-    source = output / PLATFORM
+    source = output / platform_commit
     source.mkdir(parents=True, exist_ok=True)
-    archive = subprocess.check_output(["git", "archive", PLATFORM, "platform"], cwd=ROOT.parent)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-        files.extractall(source, filter="data")
+    for commit, component in ((platform_commit, "platform"), (environment_commit, "environment")):
+        export_component(commit, component, source)
     platform = source / "platform"
     fixture = ROOT / "tests/go/platform_provider_probe_test.go.txt"
     (platform / "internal/platform/intelligence_provider_probe_test.go").write_bytes(fixture.read_bytes())
-    with closing(socket.socket()) as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    endpoint = f"127.0.0.1:{port}"
-    ids = json.loads((ROOT / "contracts/fixtures/integration/fixture-info.json").read_text())["version_ids"]
+    def endpoint():
+        with closing(socket.socket()) as s:
+            s.bind(("127.0.0.1", 0))
+            return f"127.0.0.1:{s.getsockname()[1]}"
+    intelligence_endpoint, environment_endpoint = endpoint(), endpoint()
+    export = output / "exported"
+    subprocess.run([sys.executable, str(ROOT / "scripts/export_platform_scenarios.py"), "--output", str(export)],
+                   cwd=ROOT, check=True, stdout=subprocess.PIPE)
     env = dict(os.environ, INTELLIGENCE_PROFILE="integration", INTELLIGENCE_TOKEN="",
-        INTELLIGENCE_BIND=endpoint, INTELLIGENCE_DB=str(output / f"probe-{secrets.token_hex(8)}.sqlite3"),
+        INTELLIGENCE_BIND=intelligence_endpoint, INTELLIGENCE_DB=str(output / f"probe-{secrets.token_hex(8)}.sqlite3"),
         PLATFORM_SERVICE_TOKEN=secrets.token_urlsafe(32), RUNNER_SERVICE_TOKEN=secrets.token_urlsafe(32),
-        INTELLIGENCE_SIMULATOR_VERSION_ID=ids["simulator"], INTELLIGENCE_EVALUATOR_VERSION_ID=ids["evaluator"],
-        INTELLIGENCE_PROBE_ENDPOINT=endpoint, INTELLIGENCE_PROBE_FIXTURES=str(ROOT / "contracts/fixtures/integration"),
-        INTELLIGENCE_PROBE_DEFINITIONS=str(ROOT / "contracts/capabilities.v1.json"), GOTOOLCHAIN="local")
+        INTELLIGENCE_SIMULATOR_VERSION_ID="", INTELLIGENCE_EVALUATOR_VERSION_ID="", INTELLIGENCE_CATALOG_PATH="",
+        INTELLIGENCE_PROBE_ENDPOINT=intelligence_endpoint, INTELLIGENCE_PROBE_FIXTURES=str(ROOT / "contracts/fixtures/integration"),
+        INTELLIGENCE_PROBE_EXPORT=str(export / "timeout-after-save.json"), INTELLIGENCE_PROBE_ENVIRONMENT_ENDPOINT=environment_endpoint,
+        INTELLIGENCE_PROBE_DEFINITIONS=str(ROOT / "contracts/capabilities.v1.json"),
+        ENVIRONMENT_MODE="integration", ENVIRONMENT_GRPC_ADDR=environment_endpoint, ENVIRONMENT_HTTP_ADDR="127.0.0.1:0",
+        ENVIRONMENT_CONTROL_ADDR="127.0.0.1:1", ENVIRONMENT_CONTROL_TOKEN=secrets.token_urlsafe(32), GOTOOLCHAIN="local")
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
     started = time.monotonic()
-    with (output / "python-server.log").open("w", encoding="utf-8") as log:
-        process = subprocess.Popen([sys.executable, "-m", "poligon_intelligence.cli", "serve", "--profile", "integration"],
-            cwd=ROOT, env=env, stdout=log, stderr=log, creationflags=flags)
+    binary = output / ("environment-probe.exe" if os.name == "nt" else "environment-probe")
+    subprocess.run(["go", "build", "-o", str(binary), "./cmd/server"], cwd=source / "environment", env=env, check=True, timeout=300)
+    with (output / "python-server.log").open("w", encoding="utf-8") as log, (output / "environment-server.log").open("w", encoding="utf-8") as env_log:
+        processes = []
         try:
-            with grpc.insecure_channel(endpoint) as channel:
-                grpc.channel_ready_future(channel).result(timeout=10)
+            processes.append(subprocess.Popen([str(binary)], cwd=source / "environment", env=env,
+                                             stdout=env_log, stderr=env_log, creationflags=flags))
+            processes.append(subprocess.Popen([sys.executable, "-m", "poligon_intelligence.cli", "serve", "--profile", "integration"],
+                                             cwd=ROOT, env=env, stdout=log, stderr=log, creationflags=flags))
+            for address in (intelligence_endpoint, environment_endpoint):
+                with grpc.insecure_channel(address) as channel:
+                    grpc.channel_ready_future(channel).result(timeout=10)
             result = subprocess.run(["go", "test", "-count=1", "-v", "-run", "^TestPublishedIntelligenceProvider$", "./internal/platform"],
                 cwd=platform, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", timeout=300)
             print(result.stdout, end="")
             (output / "go-test.log").write_text(result.stdout, encoding="utf-8")
-            report = {"platform_commit": PLATFORM, "result": "passed" if result.returncode == 0 else "failed", "mode": "real",
-                "runtime": "Go RemoteValidators and dynamic protobuf client -> Python server process",
-                "catalog_registered": False, "fixture_version_ids_only": True,
+            report = {"platform_commit": platform_commit, "environment_commit": environment_commit,
+                "result": "passed" if result.returncode == 0 else "failed", "mode": "real",
+                "runtime": "Exported scenario -> published Go RemoteValidators -> actual Environment and Python processes",
+                "catalog_registered": False, "version_id_source": shared.source,
                 "duration_ms": round((time.monotonic() - started) * 1000),
                 "go_probe_sha256": hashlib.sha256(fixture.read_bytes()).hexdigest(),
                 "full_execution_evaluation_chain": "not_run"}
@@ -66,12 +114,13 @@ def main():
             if result.returncode:
                 raise SystemExit(result.returncode)
         finally:
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+            for process in reversed(processes):
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
 
 if __name__ == "__main__": main()

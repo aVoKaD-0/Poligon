@@ -1,4 +1,4 @@
-"""Deterministic provider fixtures. Their UUIDs are TEST ONLY, never catalog registrations."""
+"""Deterministic wire fixtures using the published catalog; no target DB registration."""
 import base64
 import json
 from pathlib import Path
@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from poligon_intelligence.capabilities import definition, definition_hash, publication, schema_hashes
 from poligon_intelligence.models import dumps
+from poligon_intelligence.platform_catalog import load_catalog
+from poligon_intelligence.scenario_export import platform_definition
 from poligon_intelligence.scenarios import catalog
 from poligon_intelligence.simulator import next_turn
 
@@ -25,18 +27,13 @@ def main():
     (ROOT / "contracts" / "capabilities.v1.json").write_text(
         json.dumps(publication(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     scenario = catalog()["timeout-after-save"]
-    ids = {"simulator": uid("simulator"), "evaluator": uid("evaluator")}
+    shared = load_catalog()
+    ids = {kind: shared.version(kind)["id"] for kind in ("simulator", "evaluator")}
     write("fixture-info.json", {"schema_version": 1, "test_only": True, "catalog_registered": False,
         "version_ids": ids, "simulation_id_in_examples": uid("simulation-example"),
-        "instructions": "Use Open response simulation_id in subsequent calls. These UUIDs are wire-test data only. Platform must register NEW versions matching capabilities.v1.json and publish its catalog."})
-    value = dict(schema_version=1, dataset_item_id=uid("dataset-item"), title=scenario.goal, modality="text",
-        environment_version_id="a0000000-0000-4000-8000-000000000001", template_id="field-service", template_version="v1",
-        initial_fixture={"clients": list(scenario.initial.clients.values()), "slots": list(scenario.initial.slots.values())},
-        actor_customer_ref=scenario.client_id, virtual_clock="2026-11-20T12:00:00Z", business_timezone="Europe/Moscow",
-        client_goal=scenario.goal, client_known_facts={"intelligence_scenario": scenario.model_dump()},
-        simulator_version_id=ids["simulator"], fault_rules=scenario.fault_rules,
-        assertions=[{"rule_id": "booking.count.v1", "required": True}],
-        limits={"max_client_turns": scenario.max_turns, "max_tool_calls": 20, "session_duration_ms": 60000}, seed_policy={"mode": "fixed"})
+        "platform_source": shared.source,
+        "instructions": "Version IDs come from the published Platform registration fixture. This wire probe does not register them in a target DB. Use actual Open simulation_id and bind dataset_item_id to the scenario resource before publication."})
+    value = platform_definition(scenario, shared=shared)
     write("validate-request.json", value)
     write("validate-response.json", {"errors": [], "warnings": []})
     write("validate-error-response.json", {"errors": [{"path": "/template_id", "code": "UNSUPPORTED", "message": "Expected published Environment field-service"}], "warnings": []})
@@ -69,7 +66,7 @@ def main():
         str(source / "poligon/intelligence/v1/intelligence.proto")])
     if result:
         raise SystemExit(result)
-    print("Generated integration fixtures and provider definitions (test UUIDs, no registration)")
+    print("Generated integration fixtures with published catalog IDs; no target DB registration")
 
 
 if __name__ == "__main__": main()

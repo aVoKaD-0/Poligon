@@ -34,13 +34,36 @@ func TestPublishedIntelligenceProvider(t *testing.T) {
         if err := json.Unmarshal(raw, &out); err != nil { t.Fatal(err) }
         return out
     }
-    input := readObject(filepath.Join(fixtureDir, "validate-request.json"))
+    input := readObject(os.Getenv("INTELLIGENCE_PROBE_EXPORT"))
     conn, err := grpc.NewClient(endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
     if err != nil { t.Fatal(err) }; defer conn.Close()
     platformToken, runnerToken := os.Getenv("PLATFORM_SERVICE_TOKEN"), os.Getenv("RUNNER_SERVICE_TOKEN")
     prefix := "/poligon.intelligence.v1.IntelligenceService/"
     validators := &RemoteValidators{Intelligence: conn, Token: platformToken}
     ctx := context.Background()
+
+    t.Run("published_catalog_export_and_both_providers", func(t *testing.T) {
+        catalog, err := IntegrationCatalog(); if err != nil { t.Fatal(err) }
+        versions := map[string]Object{}
+        for _, raw := range catalog["versions"].([]any) {
+            row := raw.(map[string]any)
+            versions[row["kind"].(string)] = Object(row)
+        }
+        if input["environment_version_id"] != versions["environment"]["id"] || input["simulator_version_id"] != versions["simulator"]["id"] {
+            t.Fatal("export does not use published catalog IDs")
+        }
+        if err := ValidateDefinition("scenario", input); err != nil { t.Fatal(err) }
+        envConn, err := grpc.NewClient(os.Getenv("INTELLIGENCE_PROBE_ENVIRONMENT_ENDPOINT"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+        if err != nil { t.Fatal(err) }; defer envConn.Close()
+        actual := &RemoteValidators{Environment: envConn, Intelligence: conn, Token: platformToken}
+        if err := actual.ValidateScenario(ctx, input, versions["environment"], versions["simulator"]); err != nil { t.Fatal(err) }
+        if err := actual.checkCapability(ctx, "intelligence", input, versions["evaluator"]); err != nil { t.Fatal(err) }
+        bad := readObject(os.Getenv("INTELLIGENCE_PROBE_EXPORT"))
+        bad["simulator_version_id"] = "a0000000-0000-4000-8000-000000000002"
+        if err := actual.ValidateScenario(ctx, bad, versions["environment"], versions["simulator"]); err == nil {
+            t.Fatal("old incompatible builtin simulator was accepted")
+        }
+    })
 
     t.Run("published_Platform_RemoteValidators", func(t *testing.T) {
         if _, err := validators.call(ctx, conn, prefix+"ValidateScenario", input); err != nil { t.Fatal(err) }

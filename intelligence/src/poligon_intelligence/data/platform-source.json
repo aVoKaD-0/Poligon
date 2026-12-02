@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "repository": "https://github.com/aVoKaD-0/Poligon",
+  "branch": "platform",
+  "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+  "contracts": [
+    {
+      "path": "platform/contracts/catalog/integration.v1.json",
+      "resource": "platform-integration.v1.json",
+      "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+    },
+    {
+      "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+      "resource": "scenario-integration.v1.json",
+      "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+    }
+  ]
+}

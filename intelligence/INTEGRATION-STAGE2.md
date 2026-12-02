@@ -1,5 +1,10 @@
 # Этап 2: опубликованный поставщик RPC Intelligence
 
+**Исторический отчёт этапа 2.** Каталог Platform уже опубликован; актуальный экспорт,
+проверка его hashes и автоматическая привязка конфигурации к UUID описаны в
+[INTEGRATION-STAGE4.md](INTEGRATION-STAGE4.md). Фразы ниже об ожидании каталога и старом
+demo-экспорте отражают состояние на момент этапа 2, а не текущую реализацию.
+
 Рабочая область: только `intelligence/`, ветка `feature/ml-intelligence`.
 Входная проверка пройдена: Environment `dd89ab16af83b719a28d393bfcd46d75f4fa12c2`
 опубликовал opening/validators/finalization с контрактами и fixtures.

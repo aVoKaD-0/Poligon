@@ -38,9 +38,17 @@ class RpcConfig:
     @classmethod
     def from_environment(cls, profile="standalone", insecure_local=False):
         integration = profile == "integration"
+        simulator = os.environ.get("INTELLIGENCE_SIMULATOR_VERSION_ID") or None
+        evaluator = os.environ.get("INTELLIGENCE_EVALUATOR_VERSION_ID") or None
+        if integration:
+            from .platform_catalog import load_catalog
+            shared = load_catalog(os.environ.get("INTELLIGENCE_CATALOG_PATH") or None)
+            expected_simulator, expected_evaluator = shared.version("simulator")["id"], shared.version("evaluator")["id"]
+            if simulator not in (None, expected_simulator) or evaluator not in (None, expected_evaluator):
+                raise ValueError("Configured version IDs differ from the pinned published Platform catalog")
+            simulator, evaluator = expected_simulator, expected_evaluator
         return cls(profile=profile, insecure_local=insecure_local,
             token="" if integration else os.environ.get("INTELLIGENCE_TOKEN", ""),
             platform_token=os.environ.get("PLATFORM_SERVICE_TOKEN", "") if integration else "",
             runner_token=os.environ.get("RUNNER_SERVICE_TOKEN", "") if integration else "",
-            simulator_version_id=os.environ.get("INTELLIGENCE_SIMULATOR_VERSION_ID") or None,
-            evaluator_version_id=os.environ.get("INTELLIGENCE_EVALUATOR_VERSION_ID") or None)
+            simulator_version_id=simulator, evaluator_version_id=evaluator)

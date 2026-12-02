@@ -9,4 +9,6 @@
 # Lock entries describe exact provider Git blobs, including original line endings.
 contracts/upstream/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 contracts/proto/poligon/control/v1/control.proto -text
+# Runtime catalog hashes also refer to the exact published bytes.
+src/poligon_intelligence/data/*.json -text
 *.protoset binary

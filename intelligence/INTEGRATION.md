@@ -1,5 +1,8 @@
 # Точки интеграции для backend
 
+**Обновление этапа 4:** действующий каталог, экспорт, UUID и результаты реальной
+проверки двух providers — в [INTEGRATION-STAGE4.md](INTEGRATION-STAGE4.md).
+
 **Обновление этапа 2:** действующий интеграционный профиль, роли/токены, definitions
 и fixtures описаны в [INTEGRATION-STAGE2.md](INTEGRATION-STAGE2.md). Ниже сохранено
 первоначальное предложение MVP; сведения об одном токене, demo UUID и формате
