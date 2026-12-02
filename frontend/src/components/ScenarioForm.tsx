@@ -21,13 +21,17 @@ export function ScenarioForm({ initial, catalog: { scenarios, agentVersions }, p
     return () => element?.close()
   }, [])
 
+  const scenario = scenarios.find(item => item.id === scenarioId)
+  const valid = Boolean(scenario && agentVersions.includes(agent))
+
   return (
     <dialog ref={dialog} aria-labelledby="form-title" onCancel={event => { event.preventDefault(); if (!pending) onClose() }}>
-      <form onSubmit={event => { event.preventDefault(); onSubmit({ scenarioId, agent }) }}>
+      <form onSubmit={event => { event.preventDefault(); if (!pending && valid) onSubmit({ scenarioId, agent }) }}>
         <h2 id="form-title">Новый прогон</h2>
-        {error && <p role="alert">{error}</p>}
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
         <label><span id="form-scenario-label">Сценарий</span>
           <select disabled={pending} aria-labelledby="form-scenario-label" value={scenarioId} onChange={event => setScenarioId(event.target.value)}>
+            {!scenario && <option value={scenarioId}>Выберите доступный сценарий</option>}
             {scenarios.map(scenario => <option key={scenario.id} value={scenario.id}>{scenario.name}</option>)}
           </select>
         </label>
@@ -36,12 +40,14 @@ export function ScenarioForm({ initial, catalog: { scenarios, agentVersions }, p
             const version = agentVersions.find(item => item === event.target.value)
             if (version) setAgent(version)
           }}>
+            {!agentVersions.includes(agent) && <option value={agent}>Выберите доступную версию</option>}
             {agentVersions.map(version => <option key={version}>{version}</option>)}
           </select>
         </label>
+        {scenario && <p className="form-expected"><strong>Ожидаемый результат</strong>{scenario.expected}</p>}
         <div className="form-actions">
           <button className="secondary" disabled={pending} type="button" onClick={onClose}>Отмена</button>
-          <button className="primary" disabled={pending} type="submit">{pending ? 'Запускаем…' : 'Запустить'}</button>
+          <button className="primary" disabled={pending || !valid} type="submit">{pending ? 'Запускаем…' : 'Запустить'}</button>
         </div>
       </form>
     </dialog>
