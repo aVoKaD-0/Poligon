@@ -16,12 +16,15 @@ import (
 	"os/signal"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/nats-io/nats.go"
 	"github.com/poligon/runner/contracts"
 	pb "github.com/poligon/runner/contracts/controlv1"
+	envpb "github.com/poligon/runner/contracts/environmentv1"
+	intelpb "github.com/poligon/runner/contracts/intelligencev1"
 	"github.com/poligon/runner/internal/config"
 	"github.com/poligon/runner/internal/execution"
 	"github.com/poligon/runner/internal/platform"
@@ -105,17 +108,61 @@ func run(ctx context.Context, log *slog.Logger) error {
 	metrics := new(execution.Metrics)
 	engine := &execution.Engine{
 		Control: control, Publisher: broker,
-		Evidence:    &platform.Artifacts{Control: control, Client: internalHTTP, Hosts: cfg.UploadHosts, Local: cfg.Local, PutTimeout: cfg.Upload},
-		Agents:      &transport.Agents{Client: agentHTTP, Hosts: cfg.AgentHosts, Local: cfg.Local, EnableHTTP: cfg.ProposedHTTP, Timeout: cfg.Request, Limit: cfg.MessageLimit},
-		Environment: &transport.Environment{Client: internalHTTP, BaseURL: strings.TrimRight(eURL.String(), "/"), Timeout: cfg.Tool, Limit: min(cfg.MessageLimit, 24<<10)},
-		Schemas:     schemas, Metrics: metrics, Log: log, TempDir: cfg.TempDir, EvidenceLimit: cfg.EvidenceLimit, PlanLimit: cfg.PlanLimit,
+		Evidence: &platform.Artifacts{Control: control, Client: internalHTTP, Hosts: cfg.UploadHosts, Local: cfg.Local, PutTimeout: cfg.Upload},
+		Agents:   &transport.Agents{Client: agentHTTP, Hosts: cfg.AgentHosts, Local: cfg.Local, EnableHTTP: cfg.ProposedHTTP, Timeout: cfg.Request, Limit: cfg.MessageLimit},
+		Schemas:  schemas, Metrics: metrics, Log: log, TempDir: cfg.TempDir, EvidenceLimit: cfg.EvidenceLimit, PlanLimit: cfg.PlanLimit,
 		HeartbeatInterval: 10 * time.Second, CloseTimeout: 25 * time.Second,
 	}
-	// No provider-owned Intelligence simulator contract is published by the pinned refs.
-	// Keep production consumers idle until an actual provider can be wired here.
-	accept := cfg.Local || engine.Simulators != nil
-	if engine.Simulators == nil {
-		log.Warn("Intelligence simulator unavailable", "accepting_jobs", accept)
+	work, stop := context.WithCancel(ctx)
+	defer stop()
+	accept := cfg.ProposedHTTP && cfg.EnvironmentToken != ""
+	var providersReady atomic.Bool
+	providersStarted := make(chan struct{})
+	if accept {
+		if !transport.Loopback(eURL.Hostname()) {
+			return errors.New("integrated RUNNER_ENVIRONMENT_URL must use a loopback IP")
+		}
+		environmentConn, err := transport.LocalProviderConn(cfg.EnvironmentRPC, 64<<10)
+		if err != nil {
+			return errors.New("invalid RUNNER_ENVIRONMENT_GRPC_ADDR")
+		}
+		defer environmentConn.Close()
+		intelligenceConn, err := transport.LocalProviderConn(cfg.IntelligenceRPC, cfg.PlanLimit+(64<<10))
+		if err != nil {
+			return errors.New("invalid RUNNER_INTELLIGENCE_GRPC_ADDR")
+		}
+		defer intelligenceConn.Close()
+		environment := &transport.Environment{
+			Client: internalHTTP, RPC: envpb.NewEnvironmentServiceClient(environmentConn), BaseURL: strings.TrimRight(eURL.String(), "/"),
+			Token: cfg.EnvironmentToken, Timeout: cfg.Tool, Limit: min(cfg.MessageLimit, 24<<10),
+		}
+		intelligence := &transport.Intelligence{
+			RPC: intelpb.NewIntelligenceServiceClient(intelligenceConn), Token: cfg.IntelligenceToken,
+			Timeout: cfg.RPC, Schema: schemas.IntelligenceScenario,
+		}
+		engine.Environment, engine.Simulators = environment, intelligence
+		go func() {
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+			started := false
+			for {
+				probe, cancel := context.WithTimeout(work, 2*time.Second)
+				ready := intelligence.Ready(probe) && environment.Ready(probe)
+				providersReady.Store(ready)
+				cancel()
+				if ready && !started {
+					close(providersStarted)
+					started = true
+				}
+				select {
+				case <-work.Done():
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+	} else {
+		log.Warn("text execution unavailable; enable the HTTP agent adapter and configure both providers")
 	}
 	manager := &worker.Manager{Broker: broker, Durable: cfg.Durable, Slots: cfg.Slots, Pending: cfg.Pending,
 		AckWait: 45 * time.Second, Progress: 10 * time.Second, Drain: cfg.Drain, Log: log, Execute: engine.Run}
@@ -132,7 +179,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	diagnostics, err := diagnosticServer(cfg, metrics, func() (infra, executionReady bool) {
 		infra = ctx.Err() == nil && nc.IsConnected() && conn.GetState() == connectivity.Ready &&
 			(manager.Ready() || !accept)
-		return infra, infra && engine.Simulators != nil
+		return infra, infra && accept && providersReady.Load()
 	})
 	if err != nil {
 		return err
@@ -142,14 +189,17 @@ func run(ctx context.Context, log *slog.Logger) error {
 		return errors.New("diagnostics listener failed")
 	}
 	defer listen.Close()
-	work, stop := context.WithCancel(ctx)
-	defer stop()
 	serving := make(chan error, 1)
 	go func() { serving <- diagnostics.Serve(listen) }()
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
-		if accept {
+		if !accept {
+			return
+		}
+		select {
+		case <-work.Done():
+		case <-providersStarted:
 			manager.Run(work)
 		}
 	}()
@@ -201,7 +251,7 @@ func diagnosticServer(cfg config.Config, metrics *execution.Metrics, ready func(
 		if executionReady {
 			_, _ = io.WriteString(w, "ready\n")
 		} else if infra {
-			_, _ = io.WriteString(w, "Intelligence simulator unavailable\n")
+			_, _ = io.WriteString(w, "text execution unavailable\n")
 		} else {
 			_, _ = io.WriteString(w, "dependencies unavailable\n")
 		}

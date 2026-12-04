@@ -1,0 +1,3 @@
+proto/poligon/environment/v1/environment.proto -text
+proto/poligon/intelligence/v1/intelligence.proto -text
+schemas/intelligence-scenario.json -text

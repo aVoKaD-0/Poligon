@@ -30,10 +30,6 @@ func artifactRequest(a execution.Access) *pb.ArtifactRequest {
 	return &pb.ArtifactRequest{Context: a.Scope.Proto(), WorkerId: a.Worker, LeaseId: a.Lease, Producer: "runner"}
 }
 
-func refFromProto(p *pb.ArtifactRef) execution.Ref {
-	return execution.Ref{ID: p.GetArtifactId(), SHA: p.GetSha256(), Size: p.GetSizeBytes(), MIME: p.GetMime(), Kind: p.GetKind()}
-}
-
 func (a *Artifacts) Upload(ctx context.Context, access execution.Access, b execution.Blob) (execution.Ref, error) {
 	var none execution.Ref
 	if err := execution.CheckLease(ctx); err != nil {
@@ -79,7 +75,7 @@ func (a *Artifacts) Upload(ctx context.Context, access execution.Access, b execu
 	if err != nil {
 		return none, err
 	}
-	ref := refFromProto(registered.GetArtifactRef())
+	ref := execution.RefFromProto(registered.GetArtifactRef())
 	if !ref.Valid(b.Kind) || ref.SHA != b.SHA || ref.Size != b.Size || ref.MIME != b.MIME {
 		return none, errors.New("registered artifact mismatch")
 	}
@@ -160,7 +156,7 @@ func (a *Artifacts) Resolve(ctx context.Context, access execution.Access, ref ex
 	if err != nil {
 		return err
 	}
-	if refFromProto(result.GetArtifactRef()) != ref {
+	if execution.RefFromProto(result.GetArtifactRef()) != ref {
 		return errors.New("resolved artifact mismatch")
 	}
 	return nil

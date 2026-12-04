@@ -15,7 +15,11 @@ Runner читает переменные окружения процесса. [.
 | `RUNNER_TLS_CERT` | Путь к клиентскому сертификату Runner | Пусто | Да для mTLS |
 | `RUNNER_TLS_KEY` | Путь к ключу сертификата Runner | Пусто | Да для mTLS |
 | `RUNNER_TLS_SERVER_NAME` | Имя сервера для проверки сертификата Control | Пусто | При необходимости переопределить имя из адреса |
-| `RUNNER_ENVIRONMENT_URL` | Базовый URL Environment без query | `http://127.0.0.1:8081` | Да в production, со схемой `https://` |
+| `RUNNER_ENVIRONMENT_URL` | Базовый URL CRM на loopback для текстового стенда | `http://127.0.0.1:8081` | Нет |
+| `RUNNER_ENVIRONMENT_GRPC_ADDR` | Loopback IP и порт Environment FinalizeAttempt | `127.0.0.1:9091` | Нет |
+| `RUNNER_ENVIRONMENT_TOKEN` | Bearer для CRM и FinalizeAttempt. Совпадает с `RUNNER_SERVICE_TOKEN` у Environment | Пусто | Для текстового стенда |
+| `RUNNER_INTELLIGENCE_GRPC_ADDR` | Loopback IP и порт симулятора Intelligence | `127.0.0.1:9092` | Нет |
+| `RUNNER_INTELLIGENCE_TOKEN` | Bearer для simulation RPC. Совпадает с `RUNNER_SERVICE_TOKEN` у Intelligence | Пусто | Для текстового стенда |
 | `RUNNER_UPLOAD_HOSTS` | Разрешённые адреса подписанного PUT. Список `host[:port]` через запятую | `localhost:9000,127.0.0.1:9000` | Да в production |
 | `RUNNER_AGENT_HOSTS` | Разрешённые имена хостов агента через запятую | `localhost,127.0.0.1` | Да в production |
 | `RUNNER_HTTP_JSON_PROPOSAL` | Разрешить адаптер `http-json-v1` | `false` | Для текстового адаптера |
@@ -25,7 +29,7 @@ Runner читает переменные окружения процесса. [.
 | `RUNNER_MAX_PLAN_BYTES` | Максимальный размер плана в байтах. От 4 КиБ до 4 МиБ | `1048576` | Нет |
 | `RUNNER_MAX_MESSAGE_BYTES` | Максимальный размер сообщения адаптера в байтах. От 1 до 64 КиБ | `65536` | Нет |
 | `RUNNER_MAX_EVIDENCE_BYTES` | Бюджет журналов попытки в байтах. От 64 КиБ до 512 МиБ | `16777216` | Нет |
-| `RUNNER_RPC_TIMEOUT` | Таймаут вызова Control. До 8 с | `3s` | Нет |
+| `RUNNER_RPC_TIMEOUT` | Таймаут вызова Control и Open/Next симулятора. До 8 с | `3s` | Нет |
 | `RUNNER_AGENT_TIMEOUT` | Таймаут запроса к агенту. До 30 с, план может уменьшить лимит | `15s` | Нет |
 | `RUNNER_TOOL_TIMEOUT` | Таймаут HTTP-вызова Environment. До 30 с | `5s` | Нет |
 | `RUNNER_UPLOAD_TIMEOUT` | Таймаут подписанного PUT. До 20 с | `6s` | Нет |
@@ -37,4 +41,4 @@ Runner читает переменные окружения процесса. [.
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Общий endpoint для экспорта трассировок OTLP HTTP | Пусто | Нет |
 | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | Endpoint экспорта трассировок с приоритетом над общим | Пусто | Нет |
 
-Минимальный таймаут во всех пяти настройках — `100ms`. Для mTLS задайте CA, сертификат и ключ вместе. В production укажите непустые списки разрешённых хостов и используйте TLS для брокера и HTTP-интеграций. Формат удостоверения Runner описан в [контракте Platform](integration.md#platform).
+Минимальный настраиваемый таймаут составляет `100ms`. Для mTLS задайте CA, сертификат и ключ вместе. В production укажите непустые списки разрешённых хостов и используйте TLS для брокера и HTTP-интеграций. Текстовый профиль с loopback gRPC доступен в режиме `local`. Формат удостоверения Runner описан в [контракте Platform](integration.md#platform).

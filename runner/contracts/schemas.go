@@ -13,7 +13,7 @@ import (
 var files embed.FS
 
 type Schemas struct {
-	Agent, Scenario, Manifest *jsonschema.Schema
+	Agent, Scenario, Manifest, IntelligenceScenario *jsonschema.Schema
 }
 
 func Load() (Schemas, error) {
@@ -23,7 +23,10 @@ func Load() (Schemas, error) {
 	for _, item := range []struct {
 		name   string
 		target **jsonschema.Schema
-	}{{"agent", &result.Agent}, {"scenario", &result.Scenario}, {"execution-manifest", &result.Manifest}} {
+	}{
+		{"agent", &result.Agent}, {"scenario", &result.Scenario}, {"execution-manifest", &result.Manifest},
+		{"intelligence-scenario", &result.IntelligenceScenario},
+	} {
 		name := "schemas/" + item.name + ".json"
 		b, err := files.ReadFile(name)
 		if err != nil {
@@ -33,10 +36,12 @@ func Load() (Schemas, error) {
 		if err := json.Unmarshal(b, &schema); err != nil {
 			return Schemas{}, err
 		}
-		if err := compiler.AddResource(name, schema); err != nil {
+		// The embedded schema's local references must not depend on the process directory.
+		resource := "https://poligon.invalid/runner/" + name
+		if err := compiler.AddResource(resource, schema); err != nil {
 			return Schemas{}, err
 		}
-		compiled, err := compiler.Compile(name)
+		compiled, err := compiler.Compile(resource)
 		if err != nil {
 			return Schemas{}, err
 		}

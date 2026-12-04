@@ -12,23 +12,40 @@ import (
 	"strings"
 	"time"
 
+	pb "github.com/poligon/runner/contracts/environmentv1"
 	"github.com/poligon/runner/internal/execution"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 type Environment struct {
 	Client  *http.Client
+	RPC     pb.EnvironmentServiceClient
 	BaseURL string
+	Token   string
 	Timeout time.Duration
 	Limit   int64
 }
 
 type crm struct {
 	*Environment
-	id string
+	id, scopeHeader string
+	scope           execution.Scope
+}
+
+func (e *Environment) Ready(ctx context.Context) bool {
+	// Authorization precedes validation. An empty request cannot seal an attempt.
+	_, err := e.RPC.FinalizeAttempt(providerAuth(ctx, e.Token), &pb.FinalizeAttemptRequest{})
+	if status.Code(err) != codes.InvalidArgument {
+		return false
+	}
+	code, _, err := send(ctx, e.Client, http.MethodGet, e.BaseURL+"/health", nil, make(http.Header), 1024)
+	return err == nil && code == http.StatusOK
 }
 
 func (e *Environment) Open(ctx context.Context, s execution.Scope, setup execution.Setup) (execution.Workspace, error) {
-	if !s.Valid() {
+	if !s.Valid() || e.Token == "" {
 		return nil, execution.ErrDependency
 	}
 	var definition struct {
@@ -52,38 +69,55 @@ func (e *Environment) Open(ctx context.Context, s execution.Scope, setup executi
 	}
 	id := fmt.Sprintf("%s-%s-%s-%d", s.ProjectID, s.RunID, s.SessionID, s.Attempt)
 	body, err := json.Marshal(struct {
+		Context   execution.Scope `json:"context"`
 		SessionID string          `json:"session_id"`
 		Clients   json.RawMessage `json:"clients,omitempty"`
 		Slots     json.RawMessage `json:"slots,omitempty"`
 		Faults    json.RawMessage `json:"fault_rules"`
-	}{id, fixture.Clients, fixture.Slots, setup.Faults})
+	}{s, id, fixture.Clients, fixture.Slots, setup.Faults})
 	if err != nil {
 		return nil, execution.ErrUnsupported
 	}
-	ctx, cancel := context.WithTimeout(ctx, e.Timeout)
-	defer cancel()
-	response, err := sendRequest(ctx, e.Client, http.MethodPost, e.BaseURL+"/api/v1/sessions", body, make(http.Header))
-	if err != nil {
-		return nil, execution.ErrDependency
-	}
-	defer response.Body.Close()
+	scopeJSON, _ := json.Marshal(s)
 	// The pinned service echoes the fixture as maps. Each input entity with a
 	// nonempty ID takes at least 10 bytes and gains fewer than 150 fixed bytes
-	// plus the repeated ID. The base allowance covers the built-in fixtures.
-	limit := (1 << 20) + 18*int64(len(body))
-	if response.StatusCode != http.StatusCreated || !initialized(response.Body, limit, id) {
-		return nil, execution.ErrDependency
+	// plus the repeated ID. A replay also includes orders created in the attempt.
+	limit := (4 << 20) + 18*int64(len(body))
+	for range 2 {
+		if execution.CheckLease(ctx) != nil {
+			break
+		}
+		call, cancel := context.WithTimeout(ctx, e.Timeout)
+		headers := make(http.Header)
+		headers.Set("Authorization", "Bearer "+e.Token)
+		response, err := sendRequest(call, e.Client, http.MethodPost, e.BaseURL+"/api/v1/attempts", body, headers)
+		if err != nil {
+			cancel()
+			continue
+		}
+		code := response.StatusCode
+		ok := (code == http.StatusCreated || code == http.StatusOK) && initialized(response.Body, limit, id, s)
+		response.Body.Close()
+		timedOut := call.Err() == context.DeadlineExceeded
+		cancel()
+		if ok {
+			return &crm{Environment: e, id: id, scopeHeader: string(scopeJSON), scope: s}, nil
+		}
+		if !timedOut && code != http.StatusBadGateway && code != http.StatusServiceUnavailable && code != http.StatusGatewayTimeout {
+			break
+		}
 	}
-	return &crm{Environment: e, id: id}, nil
+	return nil, execution.ErrDependency
 }
 
-func initialized(r io.Reader, limit int64, expectedID string) bool {
+func initialized(r io.Reader, limit int64, expectedID string, expectedScope execution.Scope) bool {
 	bounded := &io.LimitedReader{R: r, N: limit + 1}
 	dec := jsontext.NewDecoder(bounded)
 	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '{' {
 		return false
 	}
 	var id, status string
+	var scope execution.Scope
 	for dec.PeekKind() == '"' {
 		key, err := dec.ReadToken()
 		if err != nil {
@@ -102,6 +136,11 @@ func initialized(r io.Reader, limit int64, expectedID string) bool {
 			} else {
 				return false
 			}
+		case "context":
+			value, err := dec.ReadValue()
+			if err != nil || execution.DecodeStrict(value, &scope) != nil {
+				return false
+			}
 		default:
 			// Consume the snapshot without keeping a second copy in memory.
 			for {
@@ -118,12 +157,22 @@ func initialized(r io.Reader, limit int64, expectedID string) bool {
 		return false
 	}
 	_, err := dec.ReadToken()
-	return err == io.EOF && bounded.N > 0 && id == expectedID && status == "initialized"
+	return err == io.EOF && bounded.N > 0 && id == expectedID && status == "initialized" && scope == expectedScope
 }
 
-func (c *crm) Finalize(context.Context) (execution.Ref, execution.Ref, error) {
-	// This Environment revision exposes raw state and audit, but does not publish Platform-owned refs.
-	return execution.Ref{}, execution.Ref{}, execution.ErrUnsupported
+func (c *crm) Finalize(ctx context.Context) (execution.Ref, execution.Ref, error) {
+	req := &pb.FinalizeAttemptRequest{Context: c.scope.Proto(), EnvironmentSessionId: c.id}
+	res, err := providerRPC(ctx, 15*time.Second, c.Token, func(call context.Context) (*pb.FinalizeAttemptResponse, error) {
+		return c.RPC.FinalizeAttempt(call, req)
+	})
+	snapshot, audit := execution.RefFromProto(res.GetSnapshotRef()), execution.RefFromProto(res.GetAuditRef())
+	if err != nil || !proto.Equal(res.GetContext(), req.Context) || res.GetEnvironmentSessionId() != c.id ||
+		!res.GetSnapshotFinalized() || !res.GetAuditComplete() ||
+		!snapshot.Valid("environment_snapshot") || !audit.Valid("environment_audit") || snapshot.ID == audit.ID ||
+		snapshot.Size == 0 || audit.Size == 0 || snapshot.MIME != "application/json" || audit.MIME != "application/x-ndjson" {
+		return execution.Ref{}, execution.Ref{}, execution.ErrDependency
+	}
+	return snapshot, audit, nil
 }
 
 var resourceID = regexp.MustCompile("^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,127}$")
@@ -140,7 +189,9 @@ func (c *crm) Call(ctx context.Context, call execution.Call) execution.Result {
 		return result
 	}
 	h := make(http.Header)
+	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("X-Session-ID", c.id)
+	h.Set("X-Execution-Context", c.scopeHeader)
 	if method != http.MethodGet && call.IdempotencyKey != "" {
 		h.Set("Idempotency-Key", call.IdempotencyKey)
 	}

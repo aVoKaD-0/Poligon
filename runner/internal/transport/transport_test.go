@@ -230,7 +230,7 @@ func TestEnvironmentInitializesLargeFixture(t *testing.T) {
 	fixture.WriteString(`],"slots":[]}`)
 	client := HTTPClient(4, true, false)
 	defer client.CloseIdleConnections()
-	env := &Environment{Client: client, BaseURL: base, Timeout: 5 * time.Second, Limit: 24 << 10}
+	env := &Environment{Client: client, BaseURL: base, Token: os.Getenv("RUNNER_ENVIRONMENT_TOKEN"), Timeout: 5 * time.Second, Limit: 24 << 10}
 	scope := execution.Scope{ProjectID: uuid.NewString(), RunID: uuid.NewString(), SessionID: uuid.NewString(), Attempt: 1}
 	workspace, err := env.Open(t.Context(), scope, execution.Setup{
 		Template: "field-service", TemplateVersion: "v1",
@@ -257,7 +257,7 @@ func TestRealEnvironmentTimeoutAfterSave(t *testing.T) {
 	}
 	client := HTTPClient(4, true, false)
 	defer client.CloseIdleConnections()
-	env := &Environment{Client: client, BaseURL: base, Timeout: time.Second, Limit: 24 << 10}
+	env := &Environment{Client: client, BaseURL: base, Token: os.Getenv("RUNNER_ENVIRONMENT_TOKEN"), Timeout: time.Second, Limit: 24 << 10}
 	id := execution.Scope{ProjectID: uuid.NewString(), RunID: uuid.NewString(), SessionID: uuid.NewString(), Attempt: 1}
 	setup := execution.Setup{Template: "field-service", TemplateVersion: "v1", Definition: json.RawMessage(`{"schema_version":1,"template_id":"field-service","template_version":"v1","capability_version":"field-service.v1"}`),
 		Fixture: json.RawMessage(`{}`), Faults: json.RawMessage(`[{"fault_type":"timeout_after_save","method":"POST","path_pattern":"/api/v1/orders","http_status":504,"max_triggers":1}]`)}
@@ -286,9 +286,26 @@ func TestRealEnvironmentTimeoutAfterSave(t *testing.T) {
 	if orders(ws) != 1 {
 		t.Fatal("HTTP 504 did not commit exactly one order")
 	}
+	replayed, err := env.Open(t.Context(), id, setup)
+	if err != nil || orders(replayed) != 1 {
+		t.Fatalf("opening replay reset the attempt: %v", err)
+	}
 	call.ID = "agent-retry"
 	if next := ws.Call(t.Context(), call); next.Status != 200 || orders(ws) != 1 {
 		t.Fatalf("idempotent retry failed: %+v", next)
+	}
+	for _, read := range []execution.Call{
+		{Name: "list_clients", Arguments: json.RawMessage(`{}`)},
+		{Name: "get_client", Arguments: json.RawMessage(`{"id":"client-001"}`)},
+		{Name: "search_slots", Arguments: json.RawMessage(`{}`)},
+		{Name: "get_order", Arguments: json.RawMessage(`{"id":"ord-1001"}`)},
+		{Name: "update_order", Arguments: json.RawMessage(`{"id":"ord-1001","notes":"checked"}`)},
+		{Name: "cancel_order", Arguments: json.RawMessage(`{"id":"ord-1001"}`)},
+	} {
+		result := replayed.Call(t.Context(), read)
+		if result.Status != http.StatusOK || result.Error != "" {
+			t.Fatalf("%s: %+v %s", read.Name, result, result.Body)
+		}
 	}
 	id.Attempt++
 	other, err := env.Open(t.Context(), id, setup)

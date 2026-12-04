@@ -15,6 +15,8 @@ type Config struct {
 	NATSURL, NATSUser, NATSPassword, Durable         string
 	Control, ControlToken, CA, Cert, Key, ServerName string
 	Environment, Listen, MetricsToken, TempDir       string
+	EnvironmentRPC, EnvironmentToken                 string
+	IntelligenceRPC, IntelligenceToken               string
 	AgentHosts, UploadHosts                          map[string]bool
 	Slots, Pending, PlanLimit, Connections           int
 	MessageLimit, EvidenceLimit                      int64
@@ -39,6 +41,21 @@ func Load() (Config, error) {
 	c.CA, c.Cert, c.Key = os.Getenv("RUNNER_TLS_CA"), os.Getenv("RUNNER_TLS_CERT"), os.Getenv("RUNNER_TLS_KEY")
 	c.ServerName = os.Getenv("RUNNER_TLS_SERVER_NAME")
 	c.Environment = env("RUNNER_ENVIRONMENT_URL", "http://127.0.0.1:8081")
+	c.EnvironmentRPC = env("RUNNER_ENVIRONMENT_GRPC_ADDR", "127.0.0.1:9091")
+	c.EnvironmentToken = os.Getenv("RUNNER_ENVIRONMENT_TOKEN")
+	c.IntelligenceRPC = env("RUNNER_INTELLIGENCE_GRPC_ADDR", "127.0.0.1:9092")
+	c.IntelligenceToken = os.Getenv("RUNNER_INTELLIGENCE_TOKEN")
+	if (c.EnvironmentToken == "") != (c.IntelligenceToken == "") {
+		return c, errors.New("text integration requires both provider tokens")
+	}
+	for _, token := range []string{c.EnvironmentToken, c.IntelligenceToken} {
+		if strings.ContainsFunc(token, func(r rune) bool { return r < 33 || r > 126 }) {
+			return c, errors.New("invalid provider token")
+		}
+	}
+	if !c.Local && c.EnvironmentToken != "" {
+		return c, errors.New("text provider integration requires RUNNER_MODE=local")
+	}
 	c.Listen = env("RUNNER_DIAGNOSTICS_ADDR", "127.0.0.1:8091")
 	c.MetricsToken = os.Getenv("RUNNER_DIAGNOSTICS_TOKEN")
 	c.TempDir = env("RUNNER_TEMP_DIR", os.TempDir())

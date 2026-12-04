@@ -299,18 +299,15 @@ type AgentFactory interface {
 }
 
 type SimulationInput struct {
-	Scope                    Scope
-	Seed                     int64
-	Definition               json.RawMessage
-	Actor, Goal, Clock, Zone string
-	Facts                    json.RawMessage
-	Modality                 string
-	VoiceActions             json.RawMessage
+	Scope             Scope
+	Seed              int64
+	Definition, Facts json.RawMessage
+	Modality          string
 }
 
 type Action struct {
-	Text     string
-	Finished bool
+	Text, Validity, Reason string
+	Finished               bool
 }
 
 type Simulator interface {
@@ -342,6 +339,10 @@ type Ref struct {
 	Size int64  `json:"size_bytes,string"`
 	MIME string `json:"mime"`
 	Kind string `json:"kind"`
+}
+
+func RefFromProto(p *pb.ArtifactRef) Ref {
+	return Ref{ID: p.GetArtifactId(), SHA: p.GetSha256(), Size: p.GetSizeBytes(), MIME: p.GetMime(), Kind: p.GetKind()}
 }
 
 func (r Ref) Valid(kind string) bool {

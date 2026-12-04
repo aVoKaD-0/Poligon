@@ -4,11 +4,11 @@
 
 | Владелец | Зафиксированный источник | Состояние |
 |---|---|---|
-| Platform | [`2fe2700620c946e236377c79886e511743d7608c`](https://github.com/aVoKaD-0/Poligon/tree/2fe2700620c946e236377c79886e511743d7608c/platform) | Скопированы upstream protobuf, Go bindings, схемы и fixture manifest |
-| Environment | [`c9932fea7eca48d6fccb2e06a997478c8c59da62`](https://github.com/aVoKaD-0/Poligon/tree/c9932fea7eca48d6fccb2e06a997478c8c59da62/environment) | Инициализация и восемь операций CRM поддержаны |
-| Intelligence | [`ba3fd808abce70226eabed9ffac650f0c8ad1780`](https://github.com/aVoKaD-0/Poligon/tree/ba3fd808abce70226eabed9ffac650f0c8ad1780/intelligence) | Есть описание роли, API симуляции и сервис оценки отсутствуют |
+| Platform | [`2bbe2ec03329b296c7d39db638314e9315b7bfb1`](https://github.com/aVoKaD-0/Poligon/tree/2bbe2ec03329b296c7d39db638314e9315b7bfb1/platform) | Control v1, NATS ACL, registry и каталог `local-text.v1` |
+| Environment | [`dd89ab16af83b719a28d393bfcd46d75f4fa12c2`](https://github.com/aVoKaD-0/Poligon/tree/dd89ab16af83b719a28d393bfcd46d75f4fa12c2/environment) | Изолированное открытие, восемь маршрутов CRM и FinalizeAttempt |
+| Intelligence | [`ebf55e7d7d85bb11423901aa3f613db9238392bb`](https://github.com/aVoKaD-0/Poligon/tree/ebf55e7d7d85bb11423901aa3f613db9238392bb/intelligence) | Текстовый симулятор `text.v1` и экспорт для каталога Platform |
 
-Тест с `POLIGON_PLATFORM_TEST_DIR` сверяет содержимое контрактов с checkout Platform после нормализации переводов строк. Имя Go-модуля Runner не меняет protobuf package, идентификаторы RPC или поля сообщений.
+Тест с `POLIGON_PLATFORM_TEST_DIR` сверяет копии действующих контрактов Platform после нормализации переводов строк. Пути контрактов и SHA-256 исходных Git blobs перечислены в [integration-status.json](integration-status.json).
 
 ## Platform
 
@@ -18,11 +18,11 @@
 
 При загрузке Runner передаёт подписанные Content-Type, Content-Length и X-Amz-Checksum-Sha256. Адрес подписанного PUT сверяется со списком `RUNNER_UPLOAD_HOSTS`. Повтор Register использует исходные метаданные и upload ID. Manifest отправляется только после проверки ссылок обоих владельцев. Неуспешные терминальные события содержат `evidence_refs` при наличии частичных доказательств. Platform фиксирует этот payload в брокере, но текущий HTTP-отчёт не проецирует ссылки из `session.failed.v1` и `session.cancelled.v1`.
 
-Для полной интеграции владельцу Platform нужно включить provider-owned validators либо локальный `VALIDATOR_WIRE_MODE=struct-proposal` с настоящими поставщиками validation. Без них публикация сценария и создание запуска заблокированы upstream. Для просмотра частичных материалов в UI требуется отобразить проверенные refs неуспешных событий в Platform.
+Для локальной публикации сценариев и запуска используется `VALIDATOR_WIRE_MODE=struct-proposal` с двумя провайдерами и зарегистрированным каталогом из `platform/contracts/catalog/integration.v1.json`.
 
 ## Environment
 
-Runner использует `POST /api/v1/sessions` и `X-Session-ID` с идентификатором области выполнения, включающим номер попытки. Пустые и отсутствующие fixture-коллекции сохраняют смысл из upstream API. Каталог фиксирован. Служебные маршруты и произвольные URL через tool calls недоступны.
+Runner открывает попытку через `POST /api/v1/attempts` с полным execution context. Клиент принимает HTTP 201 при открытии и 200 при идентичном повторе. К восьми CRM-запросам Runner добавляет `X-Session-ID`, `X-Execution-Context` и сервисный Bearer. Пустые и отсутствующие fixture-коллекции сохраняют смысл из upstream API. Список маршрутов фиксирован.
 
 | Имя | Аргументы |
 |---|---|
@@ -35,13 +35,32 @@ Runner использует `POST /api/v1/sessions` и `X-Session-ID` с иде�
 
 Idempotency key передаётся без изменения в заголовке мутации. В закреплённом Environment ключ учитывает только создание заказа. Runner не переотправляет мутации при сетевой ошибке и передаёт HTTP 504 после сохранения как фактический ответ CRM.
 
-**Предложение финализации v1 для владельца Environment.** Приватный аутентифицированный вызов `FinalizeAttempt` принимает ExecutionContext и идентификатор изолированной CRM-сессии. Владелец Environment закрывает приём новых операций в этой попытке, дожидается уже начатых мутаций, фиксирует согласованные snapshot и audit, регистрирует их в Platform от сервисной идентичности Environment и возвращает два неизменных ArtifactRef. Повтор с тем же scope возвращает исходные refs. Срок хранения и удаление состояния принадлежат Environment. В закреплённой версии Environment отсутствуют удаление сессии по HTTP, защита доступа по scope, регистрация артефактов и отмена искусственных задержек по request context. Для совместной эксплуатации нужен приватный защищённый транспорт с авторизацией. Сейчас `Finalize` возвращает ошибку отсутствующего контракта.
+Runner вызывает опубликованный `FinalizeAttempt` с контекстом попытки и CRM ID. Environment дожидается начатых мутаций и регистрирует JSON snapshot и NDJSON audit от своего имени. Runner проверяет совпадение контекста и CRM ID, два флага полноты и оба ArtifactRef, затем сверяет ссылки через Control. Вызов идёт под действующим lease, включая финализацию после отмены диалога. При временной ошибке Runner повторяет исходный запрос в пределах общего срока завершения.
 
 ## Intelligence
 
-**Предложение v1 для владельца Intelligence.** Опубликовать аутентифицированные операции `OpenSimulation`, `NextClientAction` и `CloseSimulation`. Open получает execution scope, seed, simulator definition и сведения клиента из сценария. Next получает непрозрачный идентификатор симуляции, номер шага и ограниченный набор реплик последнего ответа. Возвращает либо `say` с текстом, либо `finish`. Нужны идемпотентная инициализация и следующий шаг по паре simulation ID и step, дедлайн, явно заявленная поддержка seed и версионирование возможностей scripted/model-generated. Оценщик должен обрабатывать отдельное назначение из Platform по зарегистрированному manifest.
+Runner подключает `OpenSimulation`, `NextClientAction` и `CloseSimulation` к `SimulatorFactory`. Open передаёт scope, seed, режим `scripted` из frozen definition и проверенный по [схеме провайдера](../contracts/schemas/intelligence-scenario.json) вложенный `client_known_facts.intelligence_scenario`. Next отсчитывает шаги с нуля и продвигает шаг после проверки ID, номера и содержимого ответа. При `Unavailable` или `DeadlineExceeded` повтор отправляет тот же запрос в пределах дедлайна попытки.
 
-Runner имеет интерфейс `SimulatorFactory`. Текущий бинарник Runner запускается без клиента Intelligence. Тестовый scripted simulator находится в Go-тестах. При наличии voice API надо согласовать аудиодействия, передачу чанков, бардж-ин, временную шкалу и конечные сигналы.
+`simulation.status` пишется при изменении `validity` или `reason`, в том числе при немедленном `finish`. При отсутствии подтверждённой валидности используется `unknown`, а `invalid` сохраняется до конца диалога. Причина берётся из metadata, если она там есть, иначе из ответа RPC. Пример записи находится в [fixtures](../contracts/fixtures/simulation.status.v1.ndjson).
+
+## Генерация Go bindings
+
+Оба опубликованных proto хранятся в `contracts/proto/poligon`. Из каталога `runner` с protoc 31.1, protoc-gen-go 1.36.12 и protoc-gen-go-grpc 1.5.1 выполните:
+
+```sh
+module=github.com/poligon/runner
+for provider in environment intelligence; do
+  source=poligon/$provider/v1/$provider.proto
+  control=Mpoligon/control/v1/control.proto=$module/contracts/controlv1
+  mapping=M$source=$module/contracts/${provider}v1
+  protoc -I contracts/proto --go_out=. --go-grpc_out=. \
+    --go_opt=module=$module --go-grpc_opt=module=$module \
+    --go_opt="$control" --go-grpc_opt="$control" \
+    --go_opt="$mapping" --go-grpc_opt="$mapping" "$source"
+done
+```
+
+Обе генерации импортируют единственный существующий Go-пакет `runner/contracts/controlv1`.
 
 ## Предложение wire-протокола агента v1
 

@@ -20,6 +20,12 @@ type dialogue struct {
 	cost                                   int64
 	incomplete                             bool
 	callIDs                                map[string]struct{}
+	simulation                             simulationStatus
+}
+
+type simulationStatus struct {
+	Validity string `json:"validity"`
+	Reason   string `json:"reason"`
 }
 
 func (d *dialogue) interact(ctx, lease context.Context, credential string) (Workspace, string, failure) {
@@ -40,8 +46,7 @@ func (d *dialogue) interact(ctx, lease context.Context, credential string) (Work
 	if err == nil && CheckLease(ctx) == nil {
 		stage = "simulator.open"
 		simulator, err = d.engine.Simulators.Open(ctx, SimulationInput{
-			p.Scope, *p.Seed, p.Simulator, p.Scenario.Actor, p.Scenario.Goal, p.Scenario.Clock, p.Scenario.Zone,
-			p.Scenario.Facts, p.Scenario.Modality, p.Scenario.VoiceActions,
+			Scope: p.Scope, Seed: *p.Seed, Definition: p.Simulator, Facts: p.Scenario.Facts, Modality: p.Scenario.Modality,
 		})
 	}
 	var reason string
@@ -50,6 +55,12 @@ func (d *dialogue) interact(ctx, lease context.Context, credential string) (Work
 		reason, issue = d.outcome(ctx, stage, err)
 	} else {
 		reason, issue = d.loop(ctx, agent, simulator, env)
+	}
+	if d.simulation.Validity == "" && CheckLease(lease) == nil {
+		err := d.rec.append(lease, d.rec.conversation, "simulation.status", simulationStatus{Validity: "unknown"})
+		if err != nil && issue.code == "" {
+			issue = failure{journalError(err), !errors.Is(err, ErrLimit)}
+		}
 	}
 	closeCtx, cancel := context.WithTimeout(lease, 2*time.Second)
 	defer cancel()
@@ -96,12 +107,15 @@ func (d *dialogue) loop(ctx context.Context, agent Agent, sim Simulator, env Wor
 		if err != nil || ctx.Err() != nil {
 			return d.outcome(ctx, "simulator.next", err)
 		}
-		if action.Finished && action.Text == "" {
-			return "client_finished", failure{}
-		}
-		if strings.TrimSpace(action.Text) == "" || len(action.Text) > 24<<10 || action.Finished ||
-			!utf8.ValidString(action.Text) || strings.IndexByte(action.Text, 0) >= 0 {
+		if (action.Finished && action.Text != "") || (!action.Finished && strings.TrimSpace(action.Text) == "") ||
+			len(action.Text) > 24<<10 || !utf8.ValidString(action.Text) || strings.IndexByte(action.Text, 0) >= 0 {
 			return d.outcome(ctx, "simulator.next", ErrDependency)
+		}
+		if err := d.recordSimulation(ctx, action); err != nil {
+			return "infrastructure_error", failure{journalError(err), !errors.Is(err, ErrLimit)}
+		}
+		if action.Finished {
+			return "client_finished", failure{}
 		}
 		d.turns++
 		if err := d.rec.append(ctx, d.rec.conversation, "client.message", map[string]any{"text": action.Text, "turn": d.turns}); err != nil {
@@ -200,6 +214,24 @@ func (d *dialogue) loop(ctx context.Context, agent Agent, sim Simulator, env Wor
 		}
 	}
 	return "max_turns", failure{}
+}
+
+func (d *dialogue) recordSimulation(ctx context.Context, action Action) error {
+	if d.simulation.Validity == "invalid" && action.Validity != "invalid" {
+		return nil
+	}
+	next := simulationStatus{Validity: action.Validity, Reason: action.Reason}
+	if next.Validity == "" {
+		next.Validity = "unknown"
+	}
+	if d.simulation == next {
+		return nil
+	}
+	if err := d.rec.append(ctx, d.rec.conversation, "simulation.status", next); err != nil {
+		return err
+	}
+	d.simulation = next
+	return nil
 }
 
 func validResponse(r Response) bool {

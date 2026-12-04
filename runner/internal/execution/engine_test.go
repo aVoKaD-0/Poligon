@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 	"runtime"
 	"runtime/metrics"
 	"slices"
@@ -163,7 +164,7 @@ func (fakeAgent) Close(context.Context) error                             { retu
 type fakeSim struct{}
 
 func (fakeSim) Open(_ context.Context, i SimulationInput) (Simulator, error) {
-	if i.Goal != "request booking" || i.Seed != 12 || bytes.Contains(i.Definition, []byte("hidden")) {
+	if i.Modality != "text" || i.Seed != 12 || bytes.Contains(i.Definition, []byte("hidden")) {
 		return nil, errors.New("invalid simulator context")
 	}
 	return fakeSim{}, nil
@@ -175,6 +176,40 @@ func (fakeSim) Next(_ context.Context, last []string) (Action, error) {
 	return Action{Text: "Please book an appointment"}, nil
 }
 func (fakeSim) Close(context.Context) error { return nil }
+
+type invalidSim struct{ fakeSim }
+
+func (s invalidSim) Open(context.Context, SimulationInput) (Simulator, error) { return s, nil }
+func (invalidSim) Next(context.Context, []string) (Action, error) {
+	return Action{Finished: true, Validity: "invalid", Reason: "turn limit"}, nil
+}
+
+func TestImmediateInvalidSimulationProducesEvidence(t *testing.T) {
+	e, job, _, p, a := newEngine(t)
+	e.Simulators = invalidSim{}
+	if e.Run(t.Context(), job) != Ack || !strings.HasSuffix(p.kinds[len(p.kinds)-1], "executed.v1") {
+		t.Fatal(p.kinds)
+	}
+	fixture, err := os.ReadFile("../../contracts/fixtures/simulation.status.v1.ndjson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected, actual struct {
+		Scope
+		Sequence int              `json:"session_seq"`
+		Kind     string           `json:"event_kind"`
+		Payload  simulationStatus `json:"payload"`
+	}
+	line, _, _ := bytes.Cut(a.data["conversation"], []byte("\n"))
+	if json.Unmarshal(fixture, &expected) != nil || json.Unmarshal(line, &actual) != nil ||
+		actual.Payload != expected.Payload || actual.Kind != expected.Kind || actual.Scope != job.Scope ||
+		actual.Sequence != expected.Sequence {
+		t.Fatalf("unexpected simulation status: %s", line)
+	}
+	if !bytes.Contains(a.data["execution_manifest"], []byte(`"termination_reason":"client_finished"`)) {
+		t.Fatalf("missing manifest: %s", a.data["execution_manifest"])
+	}
+}
 
 type fakeEnvironment struct {
 	unavailable bool

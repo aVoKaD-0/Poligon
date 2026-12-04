@@ -8,18 +8,18 @@ Runner исполняет тестовые сессии Poligon. Он получ
 
 - Go 1.27.2 или новее для сборки из исходников. Для сборки и запуска контейнера нужен Docker.
 - Platform с доступным gRPC Control и настроенными потоками NATS JetStream.
-- HTTP API Environment и хранилище, доступное Runner по подписанным URL Platform.
+- Интеграционные HTTP/gRPC Environment, gRPC Intelligence и хранилище, доступное Runner по подписанным URL Platform.
 
 ## Локальный запуск
 
-Поднимите Platform, JetStream и Environment по [закреплённым версиям](docs/integration.md#версии). Из корня репозитория выполните:
+Поднимите Platform, JetStream, Environment и Intelligence по [закреплённым версиям](docs/integration.md#версии). Из корня репозитория выполните:
 
 ```sh
 cd runner
 go build ./...
 ```
 
-Передайте процессу настройки из [.env.example](.env.example). Для локального Control без mTLS требуется токен Platform. Если NATS требует аутентификацию, задайте имя и пароль сервисного пользователя Runner. Укажите адреса зависимостей, доступные с хоста Runner. Подробности и команды для Docker приведены в [руководстве по разработке](docs/development.md).
+Передайте процессу настройки из [.env.example](.env.example), включая учётные данные NATS, токены Control и обоих провайдеров и `RUNNER_HTTP_JSON_PROPOSAL=true`. Подробности приведены в [руководстве по разработке](docs/development.md).
 
 ```sh
 go run ./cmd/runner
@@ -31,7 +31,7 @@ go run ./cmd/runner
 
 ## Текущие ограничения
 
-Для сквозного прогона нужны API симуляции и оценки Intelligence, финализация попыток Environment и согласованный протокол агента. В локальном режиме Runner принимает задания и может вернуть `DEPENDENCY_UNAVAILABLE`. В production потребитель заданий выключен до подключения симулятора. Голосовой WebSocket поддерживает обмен PCM-кадрами. Голосовой сценарий требует интеграции с Intelligence.
+Интеграция исполняет текстовые сессии в приватном однохостовом профиле. Runner публикует результат исполнения, по которому Platform назначает оценку. Для итогового assessment требуется NATS-воркер Intelligence. Состояние этапа и команды проверок указаны в [отчёте об интеграции](docs/integration-status.json).
 
 ## Документация
 

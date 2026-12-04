@@ -198,6 +198,8 @@ func redactPayload(kind string, payload any, secret string) any {
 	switch kind {
 	case "client.message":
 		external = []string{"text"}
+	case "simulation.status":
+		external = []string{"reason"}
 	case "agent.message":
 		external = []string{"messages", "cost_minor"}
 	case "tool.request", "tool.skipped":
