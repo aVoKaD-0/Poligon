@@ -1,163 +1,86 @@
-import { useEffect, useRef, useState } from 'react'
-import { poligonApi } from './api/poligon'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPlatformApi, messageOf, PlatformError } from './api/poligon'
+import type { PlatformApi } from './api/poligon'
+import type { Profile } from './api/platform.generated'
+import { useLoad } from './api/useLoad'
+import { AuthPage } from './components/AuthPage'
+import { DataNotice } from './components/DataNotice'
 import { Header } from './components/Header'
-import { HistoryPage } from './components/HistoryPage'
-import { OverviewPage } from './components/OverviewPage'
-import { ScenarioForm } from './components/ScenarioForm'
-import { ScenarioReportPage } from './components/ScenarioReportPage'
-import { ScenariosPage } from './components/ScenariosPage'
-import { navigation } from './data/navigation'
-import type { Catalog, Run, RunConfig, RunReport } from './types/poligon'
+import { ProjectWorkspace } from './components/ProjectWorkspace'
 
-type Resource<T> = { data?: T; loading: boolean; error?: string }
-type Loaded<T> = Omit<Resource<T>, 'loading'> & { revision: number }
-type ReportResource = Loaded<RunReport | null> & { id: string }
+type Auth =
+  | { kind: 'loading' }
+  | { kind: 'guest'; notice?: string }
+  | { kind: 'error'; error: string }
+  | { kind: 'ready'; profile: Profile }
 
-const getRoute = () => window.location.hash.slice(1) || 'overview'
-const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Неизвестная ошибка.'
-
-function getRunId(route: string) {
-  if (!route.startsWith('run/')) return ''
-  try {
-    return decodeURIComponent(route.slice(4))
-  } catch {
-    return ''
-  }
-}
-
-function useResource<T>(load: (signal: AbortSignal) => Promise<T>, revision: number) {
-  const [resource, setResource] = useState<Loaded<T>>({ revision: -1 })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    load(signal)
-      .then(data => {
-        if (!signal.aborted) setResource({ data, revision })
-      })
-      .catch(error => {
-        if (!signal.aborted) setResource(previous => ({
-          data: previous.data, revision, error: errorMessage(error),
-        }))
-      })
-    return () => controller.abort()
-  }, [load, revision])
-
-  const loading = resource.revision !== revision
-  return { data: resource.data, error: loading ? undefined : resource.error, loading }
-}
-
-function useReport(id: string, revision: number) {
-  const [resource, setResource] = useState<ReportResource>()
-
-  useEffect(() => {
-    if (!id) return
-    const controller = new AbortController()
-    const { signal } = controller
-    let timer: number | undefined
-    let poll = false
-
-    async function load() {
-      try {
-        const data = await poligonApi.report(id, signal)
-        if (signal.aborted) return
-        setResource({ id, data, revision })
-        poll = data?.run.status === 'queued' || data?.run.status === 'running'
-      } catch (error) {
-        if (signal.aborted) return
-        setResource(previous => ({
-          id, data: previous?.id === id ? previous.data : undefined, revision, error: errorMessage(error),
-        }))
-      }
-      if (poll) timer = window.setTimeout(() => { void load() }, 2500)
-    }
-
-    void load()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [id, revision])
-
-  if (resource?.id !== id) return { loading: Boolean(id) }
-  const loading = resource.revision !== revision
-  return { data: resource.data, error: loading ? undefined : resource.error, loading }
-}
-
-function DataNotice({ resource, label }: { resource: Resource<unknown>; label: string }) {
-  if (resource.error) return <p className="notice notice-error" role="alert">{label}. {resource.error}</p>
-  return resource.loading
-    ? <p className="notice" role="status">{resource.data === undefined ? 'Загрузка данных…' : 'Обновление данных…'}</p>
-    : null
-}
+const currentRoute = () => window.location.hash.slice(1) || 'overview'
 
 export function App() {
-  const [route, setRoute] = useState(getRoute)
-  const [config, setConfig] = useState<RunConfig | null>(null)
-  const [pending, setPending] = useState(false)
-  const submitting = useRef(false)
-  const [submitError, setSubmitError] = useState('')
-  const [revision, setRevision] = useState(0)
-  const [runsRevision, setRunsRevision] = useState(0)
-  const catalog = useResource<Catalog>(poligonApi.catalog, revision)
-  const history = useResource<Run[]>(poligonApi.runs, revision + runsRevision)
-  const reportRoute = route.startsWith('run/')
-  const runId = getRunId(route)
-  const report = useReport(runId, revision)
-  const section = reportRoute ? 'history' : navigation.find(item => item.section === route)?.section ?? 'overview'
-  const canStart = Boolean(catalog.data?.scenarios.length && catalog.data.agentVersions.length)
-  const reportRun = report.data?.run
-  const canRepeat = Boolean(reportRun && catalog.data?.scenarios.some(item => item.id === reportRun.scenarioId)
-    && catalog.data.agentVersions.includes(reportRun.agent))
+  const [state, setState] = useState<Auth>({ kind: 'loading' })
+  const [authRevision, setAuthRevision] = useState(0)
+  const [logoutError, setLogoutError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
+  const logoutPending = useRef(false)
+  const [route, setRoute] = useState(currentRoute)
+
+  const api = useMemo(() => createPlatformApi(() => {
+    setState(previous => previous.kind === 'ready'
+      ? { kind: 'guest', notice: 'Сессия истекла. Войдите снова.' } : previous)
+  }), [])
 
   useEffect(() => {
-    const update = () => {
-      const next = getRoute()
-      setRoute(next)
-      if (next === 'history' || next === 'overview') setRunsRevision(value => value + 1)
-      setConfig(null)
+    const change = () => {
+      setRoute(currentRoute())
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
     }
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
   }, [])
 
-  const historyHasActiveRuns = history.data?.some(run => run.status === 'queued' || run.status === 'running')
   useEffect(() => {
-    if (reportRoute || section === 'scenarios' || !historyHasActiveRuns || history.loading) return
-    const timer = window.setTimeout(() => setRunsRevision(value => value + 1), 2500)
-    return () => window.clearTimeout(timer)
-  }, [history.data, history.loading, historyHasActiveRuns, reportRoute, section])
+    const controller = new AbortController()
+    void api.profile(controller.signal).then(profile => {
+      if (!controller.signal.aborted) setState({ kind: 'ready', profile })
+    }).catch(error => {
+      if (controller.signal.aborted) return
+      setState(error instanceof PlatformError && error.status === 401
+        ? { kind: 'guest' } : { kind: 'error', error: messageOf(error) })
+    })
+    return () => controller.abort()
+  }, [api, authRevision])
 
-  function openForm(scenarioId = catalog.data?.scenarios[0]?.id, agent = catalog.data?.agentVersions[0]) {
-    if (!catalog.data || !scenarioId || !agent || submitting.current) return
-    if (!catalog.data.scenarios.some(item => item.id === scenarioId) || !catalog.data.agentVersions.includes(agent)) return
-    setSubmitError('')
-    setConfig({ scenarioId, agent })
+  function navigate(next: string) {
+    setRoute(next)
+    window.location.hash = next
   }
 
-  async function startRun(selection: RunConfig) {
-    if (submitting.current) return
-    const submittedFrom = getRoute()
-    submitting.current = true
-    setPending(true)
-    setSubmitError('')
+  async function logout(profile: Profile) {
+    if (logoutPending.current) return
+    logoutPending.current = true
+    setLoggingOut(true)
+    setLogoutError('')
     try {
-      const { id } = await poligonApi.start(selection)
-      setConfig(null)
-      setRunsRevision(value => value + 1)
-      if (getRoute() === submittedFrom) window.location.hash = 'run/' + encodeURIComponent(id)
+      await api.logout(profile.csrf_token)
+      setState({ kind: 'guest', notice: 'Вы вышли из аккаунта.' })
+      navigate('overview')
     } catch (error) {
-      setSubmitError('Не удалось запустить прогон. ' + errorMessage(error))
+      if (!(error instanceof PlatformError && error.status === 401)) setLogoutError(messageOf(error))
     } finally {
-      submitting.current = false
-      setPending(false)
+      logoutPending.current = false
+      setLoggingOut(false)
     }
   }
 
-  const refresh = () => setRevision(value => value + 1)
-  const mainResource = reportRoute ? report : section === 'scenarios' ? catalog : history
+  const profile = state.kind === 'ready' ? state.profile : undefined
+  const section = route === 'scenarios' ? 'scenarios'
+    : route === 'history' || route.startsWith('run/') ? 'history' : 'overview'
+
+  function retryProfile() {
+    setState({ kind: 'loading' })
+    setAuthRevision(value => value + 1)
+  }
 
   return (
     <>
@@ -165,44 +88,64 @@ export function App() {
         event.preventDefault()
         document.getElementById('main')?.focus()
       }}>Перейти к содержимому</a>
-      <Header section={section} />
+      <Header section={section} signedIn={Boolean(profile)} name={profile?.name} loggingOut={loggingOut}
+        onLogout={() => { if (profile) void logout(profile) }} />
       <main id="main" className="container workspace" tabIndex={-1}>
-        <div className="workspace-toolbar">
-          <nav className="breadcrumb" aria-label="Хлебные крошки">
-            <span>Рабочая область</span><span aria-hidden="true">/</span>
-            {reportRoute ? <><a href="#history">История прогонов</a><span aria-hidden="true">/</span><span aria-current="page">Отчёт</span></>
-              : <span aria-current="page">{navigation.find(item => item.section === section)?.label}</span>}
-          </nav>
-          <button type="button" className="secondary refresh" onClick={refresh} disabled={mainResource.loading}>
-            Обновить
-          </button>
-        </div>
-        {reportRoute ? <>
-          <DataNotice resource={report} label="Не удалось загрузить отчёт" />
-          {report.data ? <>
-            {catalog.error && <DataNotice resource={catalog} label="Не удалось загрузить каталог для повтора" />}
-            <ScenarioReportPage key={runId} report={report.data} canRepeat={canRepeat && !pending}
-              onRepeat={() => openForm(report.data?.run.scenarioId, report.data?.run.agent)} />
-          </> : <div className="page-heading">
-            <h1>Отчёт о прогоне</h1>
-            {(!runId || report.data === null) && <p>Прогон не найден. После перезапуска демо-сервера новые записи удаляются.</p>}
-            <a href="#history">Открыть историю прогонов</a>
-          </div>}
-        </> : section === 'history' ? <>
-          <DataNotice resource={history} label="Не удалось загрузить историю прогонов" />
-          <HistoryPage runs={history.data} />
-        </> : section === 'scenarios' ? <>
-          <DataNotice resource={catalog} label="Не удалось загрузить каталог сценариев" />
-          <ScenariosPage scenarios={catalog.data?.scenarios} runs={history.data} canStart={canStart && !pending} onStart={openForm} />
-        </> : <>
-          <DataNotice resource={history} label="Не удалось загрузить историю прогонов" />
-          {catalog.error && <DataNotice resource={catalog} label="Не удалось загрузить каталог для запуска" />}
-          {catalog.data && !canStart && <p className="notice" role="status">В каталоге пока нет сценариев или версий агента для запуска.</p>}
-          <OverviewPage runs={history.data} canStart={canStart && !pending} onStart={() => openForm()} />
+        {state.kind === 'loading' && <p className="notice" role="status">Проверяем вход в Platform…</p>}
+        {state.kind === 'guest' && <AuthPage notice={state.notice} />}
+        {state.kind === 'error' && <AuthPage connection={{ error: state.error, retry: retryProfile }} />}
+        {profile && <>
+          {logoutError && <p className="notice notice-error" role="alert">Не удалось выйти. {logoutError}</p>}
+          <ProjectSelection key={profile.id} api={api} profile={profile} route={route} navigate={navigate} />
         </>}
       </main>
-      {config && catalog.data && <ScenarioForm initial={config} catalog={catalog.data} pending={pending} error={submitError}
-        onClose={() => setConfig(null)} onSubmit={startRun} />}
     </>
   )
+}
+
+const roleNames = { owner: 'Владелец', editor: 'Редактор', viewer: 'Просмотр' }
+
+function ProjectSelection({ api, profile, route, navigate }: {
+  api: PlatformApi; profile: Profile; route: string; navigate: (next: string) => void
+}) {
+  const selectionKey = 'poligon-platform:project:' + profile.id
+  const [selectedId, setSelectedId] = useState(() => {
+    try {
+      return sessionStorage.getItem(selectionKey) ?? ''
+    } catch {
+      return ''
+    }
+  })
+  const [revision, setRevision] = useState(0)
+  const projects = useLoad(api.projects, revision)
+  const project = projects.data?.find(item => item.id === selectedId)
+    ?? (projects.data?.length === 1 ? projects.data[0] : undefined)
+  const role = profile.project_roles.find(item => item.project_id === project?.id)?.role
+
+  return <>
+    <DataNotice resource={projects} label="Не удалось загрузить проекты" />
+    {projects.error && <button className="secondary" onClick={() => setRevision(value => value + 1)}>Обновить проекты</button>}
+    {projects.data?.length === 0 && <p className="empty panel">У вашего аккаунта пока нет доступных проектов.</p>}
+    {Boolean(projects.data?.length) && <div className="project-bar panel">
+      <label>Проект
+        <select value={project?.id ?? ''} onChange={event => {
+          const next = event.target.value
+          setSelectedId(next)
+          try {
+            sessionStorage.setItem(selectionKey, next)
+          } catch {
+            // The project remains selected for the lifetime of this page.
+          }
+          if (project && route.startsWith('run/')) navigate('history')
+        }}>
+          <option value="" disabled>Выберите проект</option>
+          {projects.data?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      {role && <span>{roleNames[role]}</span>}
+    </div>}
+    {!project && Boolean(projects.data?.length) && <p className="empty panel">Выберите проект, чтобы открыть его данные.</p>}
+    {project && <ProjectWorkspace key={project.id} api={api} profile={profile} project={project}
+      canWrite={role === 'owner' || role === 'editor'} route={route} navigate={navigate} />}
+  </>
 }
