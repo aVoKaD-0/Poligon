@@ -55,6 +55,7 @@ def main():
     server.add_argument("--db")
     server.add_argument("--insecure-local", action="store_true")
     server.add_argument("--ollama-model")
+    sub.add_parser("worker", help="Run the local NATS evaluation worker with registered artifacts")
     args = parser.parse_args()
     if args.command == "demo":
         print(dumps({"test_doubles": True, "cases": run_demo(Path(args.output))}))
@@ -95,6 +96,16 @@ def main():
         from .providers import OllamaProvider
         serve(args.bind, args.db, args.insecure_local, OllamaProvider(args.ollama_model) if args.ollama_model else None,
               profile=args.profile)
+    elif args.command == "worker":
+        import asyncio
+        from .evaluation_worker import run_worker
+        try:
+            asyncio.run(run_worker())
+        except KeyboardInterrupt:
+            pass
+        except Exception as error:
+            print("evaluation worker stopped: " + type(error).__name__)
+            raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

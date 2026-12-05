@@ -55,9 +55,64 @@
     "sha256": "b121d4945089fb137b3f336ed51e7ebea44551155355cfa7fb306d0219ae6929"
   },
   {
-    "commit": "75f2454a5ebdf8527fc316c51f9003599d301389",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/internal/platform/control.go",
+    "sha256": "449dcd3a965d9bf3eb6d64bd882bb6bb27c525289b738a6501b515744f232966"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/internal/platform/artifacts.go",
+    "sha256": "54fb15ba2b34f27ecf7fb516bc2dc9911d34e158faea7cf42565e299bcbae2bc"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/internal/platform/events.go",
+    "sha256": "a53e6e3f19e0c39e46482d7b6e96e4a8811e6d654a1da38fcfe16cab9ea450e9"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/internal/platform/runs.go",
+    "sha256": "c761ed7c6ce418bd879c56ceb783ff3daa3ddc56895e30f569e057f90fd0369d"
+  },
+  {
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "path": "platform/deploy/nats.conf",
+    "sha256": "fa055d0a50a5b85be6e230f322e53aa95d5da096c1961ed266668c3965033f50"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
     "path": "runner/contracts/proto/poligon/control/v1/control.proto",
     "sha256": "9e47decc2984f5a23e0f61b91e76e9c4a4db1b330384641ec71dd28d8a532845"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/contracts/fixtures/simulation.status.v1.ndjson",
+    "sha256": "6eefe70b9755f2c6eba4e03eee6c68b9ecabc5d8c4718d66a7a7eb6d2ffe88bc"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/contracts/fixtures/execution-manifest.v1.json",
+    "sha256": "bb1712f50e5e6f21d3ad3654c1dadfdc1784c8b7e126590e61e4bae914f5762a"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/internal/execution/journal.go",
+    "sha256": "f7aeb4a1b9b0c3b9bee88f21b918976ee49907e3521b898d133e00e65236658e"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/internal/execution/dialogue.go",
+    "sha256": "b078a78c0bc13b6eaedd5fc2b5458afaa114893018f4ed8589c5f5aeb1886a2a"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/internal/execution/engine.go",
+    "sha256": "8f47e3473914c3cc015e43cbd91a89fd5221144890463306c8975dee056e4c38"
+  },
+  {
+    "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+    "path": "runner/docs/integration.md",
+    "sha256": "f5d7b58b26eb26fe9d281e776902b9ca10f4c1d771285fc3a60d4fc5fde5b18c"
   },
   {
     "commit": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",

@@ -1,13 +1,16 @@
 # Точки интеграции для backend
 
+**Обновление этапа 6:** NATS worker, чтение настоящих материалов и реальная цепочка
+до report API — [INTEGRATION-STAGE6.md](INTEGRATION-STAGE6.md). Текущий статус имеет
+приоритет над историческим standalone-предложением ниже.
+
 **Обновление этапа 4:** действующий каталог, экспорт, UUID и результаты реальной
 проверки двух providers — в [INTEGRATION-STAGE4.md](INTEGRATION-STAGE4.md).
 
 **Обновление этапа 2:** действующий интеграционный профиль, роли/токены, definitions
 и fixtures описаны в [INTEGRATION-STAGE2.md](INTEGRATION-STAGE2.md). Ниже сохранено
 первоначальное предложение MVP; сведения об одном токене, demo UUID и формате
-материалов относятся к standalone. NATS worker и адаптер настоящих материалов
-по-прежнему являются следующими, ещё не реализованными этапами.
+материалов относятся к standalone. NATS worker и адаптер реализованы на этапе 6.
 
 Это предложение provider-owned v1. Реализованный Python gRPC проверен локальным
 Python-клиентом. Подключения к production Runner, Control, брокеру и artifact registry

@@ -7,7 +7,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     "platform": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
-    "runner": "75f2454a5ebdf8527fc316c51f9003599d301389",
+    "runner": "e20706078cd512d544a27b5da7e4d459e471875b",
     "environment": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
 }
 FILES = {
@@ -16,8 +16,13 @@ FILES = {
         "platform/contracts/proto/poligon/control/v1/control.proto", "platform/contracts/proto/validation.proto",
         "platform/contracts/catalog/builtin.v1.json", "platform/internal/platform/validation.go",
         "platform/contracts/catalog/integration.v1.json", "platform/contracts/fixtures/scenario-integration.v1.json",
-        "platform/internal/platform/integration_catalog.go"],
-    "runner": ["runner/contracts/proto/poligon/control/v1/control.proto"],
+        "platform/internal/platform/integration_catalog.go", "platform/internal/platform/control.go",
+        "platform/internal/platform/artifacts.go", "platform/internal/platform/events.go",
+        "platform/internal/platform/runs.go", "platform/deploy/nats.conf"],
+    "runner": ["runner/contracts/proto/poligon/control/v1/control.proto",
+        "runner/contracts/fixtures/simulation.status.v1.ndjson", "runner/contracts/fixtures/execution-manifest.v1.json",
+        "runner/internal/execution/journal.go", "runner/internal/execution/dialogue.go",
+        "runner/internal/execution/engine.go", "runner/docs/integration.md"],
     "environment": ["environment/pkg/api/models.go", "environment/contracts/proto/poligon/environment/v1/environment.proto",
         "environment/contracts/proto/poligon/control/v1/control.proto", "environment/contracts/schemas/finalization.json",
         "environment/contracts/fixtures/validate-request.json", "environment/contracts/fixtures/validate-response.json",
@@ -39,6 +44,11 @@ def main():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             lock.append(dict(commit=commit, path=path, sha256=hashlib.sha256(data).hexdigest()))
+            if path in {"platform/contracts/schemas/execution-manifest.json", "platform/contracts/schemas/assessment.json",
+                        "environment/contracts/schemas/finalization.json"}:
+                dest = ROOT / "src/poligon_intelligence/worker_contracts" / Path(path).name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
             if path in resource_names:
                 dest = ROOT / "src" / "poligon_intelligence" / "data" / resource_names[path]
                 dest.parent.mkdir(parents=True, exist_ok=True)

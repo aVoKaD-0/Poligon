@@ -21,14 +21,15 @@ def main():
     (output / "build.log").write_text(log.getvalue(), encoding="utf-8")
     resources = []
     with zipfile.ZipFile(output / wheel) as archive:
-        for path in sorted((ROOT / "src/poligon_intelligence/data").glob("*.json")):
+        for path in sorted((ROOT / "src/poligon_intelligence").glob("*/*.json")):
             expected = path.read_bytes()
-            actual = archive.read("poligon_intelligence/data/" + path.name)
+            resource = path.relative_to(ROOT / "src/poligon_intelligence").as_posix()
+            actual = archive.read("poligon_intelligence/" + resource)
             if actual != expected:
                 raise ValueError("packaged catalog bytes differ from pinned resources")
-            resources.append({"resource": path.name, "sha256": hashlib.sha256(actual).hexdigest()})
-    if len(resources) != 3:
-        raise ValueError("expected exactly three pinned runtime catalog resources")
+            resources.append({"resource": resource, "sha256": hashlib.sha256(actual).hexdigest()})
+    if len(resources) != 6:
+        raise ValueError("expected three catalog and three worker schema resources")
     result = {"result": "passed", "wheel": wheel, "resources": resources}
     (output / "verification.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result))

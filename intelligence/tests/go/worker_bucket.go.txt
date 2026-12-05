@@ -1,0 +1,13 @@
+// Test infrastructure setup only: the worker never receives these storage keys.
+package main
+import (
+    "context"
+    "log"
+    "github.com/poligon/platform/internal/platform"
+    "github.com/minio/minio-go/v7"
+)
+func main() {
+    c, err := platform.LoadConfig(); if err != nil { log.Fatal(err) }
+    store, err := platform.NewArtifactStore(c); if err != nil { log.Fatal(err) }
+    if err := store.Client.MakeBucket(context.Background(), c.S3Bucket, minio.MakeBucketOptions{}); err != nil { log.Fatal(err) }
+}

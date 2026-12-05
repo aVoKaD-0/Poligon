@@ -4,13 +4,14 @@
 оценка диалога, доказательства, группировка дефектов и расчёт метрик. Работает без
 внешних моделей, API-ключей и платных сервисов. Python 3.12, пакет 0.1.0.
 
-**Статус:** локальный MVP, серверный этап 2 и экспорт по каталогу Platform (этап 4).
-Отдельный профиль сохраняет права Platform/Runner; сценарии и настройки используют
-опубликованные версии и их проверяемые hashes. Подключение SimulatorFactory Runner
-и NATS worker оценки ещё впереди.
+**Статус:** локальный MVP и этапы интеграции 2, 4, 6. Добавлен отдельный NATS worker
+оценки настоящих зарегистрированных материалов Runner/Environment. Локальная цепочка
+до отчёта Platform проверена с buggy/fixed HTTP test agents: fail/pass. Следующий
+командный этап — собственная общая приёмка Platform.
 Демо по-прежнему использует явно обозначенные имитаторы Environment и агента.
 
-Актуальный экспорт, запуск и передача следующему разработчику:
+Worker, текущие результаты и команды: [INTEGRATION-STAGE6.md](INTEGRATION-STAGE6.md).
+Экспорт сценариев и RPC:
 [INTEGRATION-STAGE4.md](INTEGRATION-STAGE4.md). Профиль RPC и роли описаны в
 [INTEGRATION-STAGE2.md](INTEGRATION-STAGE2.md), машинный статус —
 [docs/integration-status.json](docs/integration-status.json).

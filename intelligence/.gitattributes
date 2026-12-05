@@ -11,4 +11,6 @@ contracts/upstream/** -text whitespace=blank-at-eol,blank-at-eof,space-before-ta
 contracts/proto/poligon/control/v1/control.proto -text
 # Runtime catalog hashes also refer to the exact published bytes.
 src/poligon_intelligence/data/*.json -text
+src/poligon_intelligence/worker_contracts/*.json -text
+contracts/fixtures/evaluation/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 *.protoset binary

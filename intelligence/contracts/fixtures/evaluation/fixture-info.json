@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "test_only": true,
+  "origin": "Actual disposable shared probe with deterministic HTTP test agents",
+  "registry_scope": "IDs were registered only in the discarded local test database, not in an arbitrary target registry",
+  "source_manifest_bytes_included": false,
+  "pins": {
+    "platform": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "environment": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
+    "runner": "e20706078cd512d544a27b5da7e4d459e471875b"
+  },
+  "cases": [
+    {
+      "case": "buggy",
+      "evaluation_count": 1,
+      "orders": 2,
+      "registered_diagnostics": 3,
+      "report_api": "passed",
+      "simulation_validity": "valid",
+      "verdict": "fail"
+    },
+    {
+      "case": "fixed",
+      "evaluation_count": 1,
+      "orders": 1,
+      "registered_diagnostics": 3,
+      "report_api": "passed",
+      "simulation_validity": "valid",
+      "verdict": "pass"
+    }
+  ],
+  "file_sha256": {
+    "buggy/assessment.json": "83c40b7aaa74db3fc78d7fea6b2aa0841ab6631fcc2011804407290fda95fe0a",
+    "buggy/journal.json": "4c2cf762e25484a9732c26f68550f8c0940a858a5f60fe28948e083ccde6d62c",
+    "buggy/audit.json": "3bdd1bfd6a627bd7634b56a0c60d45a8cb0471068e6ba72df3e0022576f48792",
+    "buggy/provenance.json": "b822d59e6ae5d7731139e1afa79f73087f69515b0e34e458a54745ef429d9c1a",
+    "buggy/completed-envelope.json": "b000a499252b8362f69dde0ad26c15dc95b1d469597a1ccfb2c38d4d1c8f11a3",
+    "buggy/source-environment_snapshot.json": "6e95601a2601a954763faf524f5c098bc6f216c90791c5ed0a140a9e43309768",
+    "buggy/source-environment_audit.ndjson": "9e85d7e86b70384f8dbb2447cad008defd3d8997ff9a6874e4c73c182c2eee10",
+    "buggy/source-conversation.ndjson": "c52726d96aafd79e5eff094ec68672bb250da279757fd59a921bea114a8568ef",
+    "buggy/source-tool_calls.ndjson": "8840cd172d223b310e78af28f8b806f3716afc20e473904a9fe52545ec174b21",
+    "fixed/assessment.json": "e841c2135ded160f7e5feedf8d4d9ab18a0c92a5abc24961dd3ba28af037a3b5",
+    "fixed/journal.json": "8f1ec001063896add26a54463718c5f7c8768071f7dce1f801f181d0346da7d8",
+    "fixed/audit.json": "34f34e62d2c5d55b20921fffe83c8ecfde79ad4fc55f3a28587a92a46048cc01",
+    "fixed/provenance.json": "c4e1d79e7863e54037994157edeaea9352569c025a0ef9851855f2067ebd9c40",
+    "fixed/completed-envelope.json": "30a66ac745bb95aea4e6303523650b77b111e33b8a1f11d27df8d87e88bf2e91",
+    "fixed/source-environment_snapshot.json": "221032d9d5325df1656e69f7d1a0a58845757cacd4f17876a14e9bd16b0d35b7",
+    "fixed/source-environment_audit.ndjson": "aba408da1fb90c478f5d0482f00a6f9e904205bc465ebd88e881a585055e0f7a",
+    "fixed/source-conversation.ndjson": "7325ec99baf17621cb4e34d536f5a8aa5c2a96c88c9225960e8b14820364691b",
+    "fixed/source-tool_calls.ndjson": "e136fa4195ac2b7f5db735beaec097ab3a7c1f031c162d09451518ae08092565"
+  }
+}
