@@ -1,5 +1,5 @@
 import { routes } from './platform.generated'
-import type { APIError, Operations, RunAccepted, RunInput } from './platform.generated'
+import type { APIError, Operations, PasswordLoginInput, PasswordRegisterInput, RunAccepted, RunInput } from './platform.generated'
 import type { Catalog } from '../types/poligon'
 
 const prefix = '/api/v1'
@@ -13,7 +13,12 @@ export class PlatformError extends Error {
   readonly requestId?: string
 
   constructor(status: number, error?: APIError['error']) {
-    const message = {
+    const authMessages: Record<string, string> = {
+      INVALID_CREDENTIALS: 'Неверный логин или пароль.',
+      USERNAME_UNAVAILABLE: 'Этот логин уже занят. Выберите другой или войдите.',
+      AUTH_RATE_LIMITED: 'Слишком много попыток. Попробуйте позже.',
+    }
+    const message = (error && authMessages[error.code]) ?? {
       401: 'Сессия истекла. Войдите снова.',
       403: error?.code === 'CSRF_REJECTED'
         ? 'Platform отклонил запрос. Обновите страницу и повторите действие.'
@@ -37,8 +42,6 @@ function platformUrl(path: string) {
   if (base !== prefix) throw new Error('Для Platform укажите VITE_API_BASE_URL=/api/v1.')
   return base + path.slice(prefix.length)
 }
-
-export const loginUrl = prefix + '/auth/login'
 
 export function createPlatformApi(onUnauthorized?: () => void) {
   async function request<K extends Operation>(
@@ -69,8 +72,12 @@ export function createPlatformApi(onUnauthorized?: () => void) {
         method: spec.method, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal, headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       })
-      if (response.status === 401 && !signal.aborted) onUnauthorized?.()
       if (!response.ok) {
+        const passwordAuth = operation === 'loginWithPassword' || operation === 'registerWithPassword'
+        if (response.status === 401 && !passwordAuth && !signal.aborted) onUnauthorized?.()
+        if (response.status === 404 && passwordAuth) {
+          throw new Error('Вход по паролю недоступен. Проверьте, что Platform запущен с AUTH_MODE=password.')
+        }
         const body = await response.json().catch(() => undefined) as APIError | undefined
         throw new PlatformError(response.status, body?.error)
       }
@@ -87,6 +94,8 @@ export function createPlatformApi(onUnauthorized?: () => void) {
   }
 
   return {
+    login: (body: PasswordLoginInput) => request('loginWithPassword', { path: {}, body }),
+    register: (body: PasswordRegisterInput) => request('registerWithPassword', { path: {}, body }),
     profile: (signal: AbortSignal) => request('getProfile', { path: {}, signal }),
     logout: (csrf: string) => request('logout', { path: {}, csrf }),
     projects: (signal: AbortSignal) => allPages(query => request('listProjects', { path: {}, query, signal })),

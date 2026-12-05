@@ -1,4 +1,4 @@
-// Types and routes from Platform 2bbe2ec03329b296c7d39db638314e9315b7bfb1.
+// Types and routes from Platform e925ff0bffd38e923fa540f6e8f5222b775cc4fb.
 // The generated fetch transport is replaced by the application transport.
 export type AgentDefinition = { "schema_version": 1; "adapter": "http-json-v1" | "ws-pcm-v1"; "endpoint": string; "credential_ref"?: string; "request_timeout_ms"?: number; "config"?: Record<string, unknown> };
 export type ScenarioDefinition = { "schema_version": 1; "dataset_item_id": string; "title": string; "modality": "text" | "voice"; "environment_version_id": string; "template_id": string; "template_version": string; "initial_fixture": Record<string, unknown>; "actor_customer_ref": string; "virtual_clock": string; "business_timezone": string; "client_goal": string; "client_known_facts": Record<string, unknown>; "simulator_version_id": string; "fault_rules": Array<Record<string, unknown>>; "assertions": Array<Record<string, unknown>>; "limits": { "max_client_turns": number; "max_tool_calls": number; "session_duration_ms": number; "budget_minor"?: number }; "seed_policy": Record<string, unknown>; "voice_actions"?: Array<Record<string, unknown>> };
@@ -36,7 +36,12 @@ export type CredentialPage = { "items": Array<Credential>; "next_cursor": string
 export type RunPage = { "items": Array<Run>; "next_cursor": string | null };
 export type SessionPage = { "items": Array<Session>; "next_cursor": string | null };
 export type EvaluationPage = { "items": Array<Evaluation>; "next_cursor": string | null };
+export type PasswordLoginInput = { "username": string; "password": string };
+export type PasswordRegisterInput = { "username": string; "password": string; "name"?: string };
+export type PasswordSession = { "id": string; "name": string };
 export type Operations = {
+  loginWithPassword: { request: PasswordLoginInput; response: PasswordSession; path: Record<string, unknown> };
+  registerWithPassword: { request: PasswordRegisterInput; response: PasswordSession; path: Record<string, unknown> };
   logout: { request: unknown; response: Record<string, unknown>; path: Record<string, unknown> };
   getProfile: { request: unknown; response: Profile; path: Record<string, unknown> };
   listProjects: { request: unknown; response: ProjectPage; path: Record<string, unknown> };
@@ -91,6 +96,14 @@ export type Operations = {
   compareRuns: { request: unknown; response: Comparison; path: { "project_id": string } };
 };
 export const routes = {
+  "loginWithPassword": {
+    "method": "POST",
+    "path": "/api/v1/auth/login"
+  },
+  "registerWithPassword": {
+    "method": "POST",
+    "path": "/api/v1/auth/register"
+  },
   "logout": {
     "method": "POST",
     "path": "/api/v1/auth/logout"
