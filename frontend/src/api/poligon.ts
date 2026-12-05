@@ -1,5 +1,5 @@
 import { routes } from './platform.generated'
-import type { APIError, Operations, PasswordLoginInput, PasswordRegisterInput, RunAccepted, RunInput } from './platform.generated'
+import type { APIError, Operations, PasswordLoginInput, PasswordRegisterInput, ProjectInput, RunAccepted, RunInput } from './platform.generated'
 import type { Catalog } from '../types/poligon'
 
 const prefix = '/api/v1'
@@ -99,6 +99,7 @@ export function createPlatformApi(onUnauthorized?: () => void) {
     profile: (signal: AbortSignal) => request('getProfile', { path: {}, signal }),
     logout: (csrf: string) => request('logout', { path: {}, csrf }),
     projects: (signal: AbortSignal) => allPages(query => request('listProjects', { path: {}, query, signal })),
+    createProject: (body: ProjectInput, csrf: string) => request('createProject', { path: {}, body, csrf }),
     catalog: async (projectId: string, signal: AbortSignal): Promise<Catalog> => {
       const path = { project_id: projectId }
       const [agents, scenarios, evaluators] = await Promise.all([
