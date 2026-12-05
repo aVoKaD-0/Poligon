@@ -1,0 +1,162 @@
+// Verification fixture only. Copied into an isolated export of the PINNED Platform
+// package by scripts/verify_go_clients.py; never changes another developer's branch.
+package platform
+
+import (
+    "context"
+    "encoding/json"
+    "os"
+    "path/filepath"
+    "testing"
+    "time"
+
+    "google.golang.org/grpc"
+    "google.golang.org/grpc/codes"
+    "google.golang.org/grpc/credentials/insecure"
+    "google.golang.org/grpc/metadata"
+    "google.golang.org/grpc/status"
+    "google.golang.org/protobuf/encoding/protojson"
+    "google.golang.org/protobuf/proto"
+    "google.golang.org/protobuf/reflect/protodesc"
+    "google.golang.org/protobuf/reflect/protoreflect"
+    "google.golang.org/protobuf/types/descriptorpb"
+    "google.golang.org/protobuf/types/dynamicpb"
+    "google.golang.org/protobuf/types/known/structpb"
+)
+
+func TestPublishedIntelligenceProvider(t *testing.T) {
+    endpoint := os.Getenv("INTELLIGENCE_PROBE_ENDPOINT")
+    if endpoint == "" { t.Fatal("run scripts/verify_go_clients.py") }
+    fixtureDir := os.Getenv("INTELLIGENCE_PROBE_FIXTURES")
+    readObject := func(path string) Object {
+        raw, err := os.ReadFile(path); if err != nil { t.Fatal(err) }
+        var out Object
+        if err := json.Unmarshal(raw, &out); err != nil { t.Fatal(err) }
+        return out
+    }
+    input := readObject(os.Getenv("INTELLIGENCE_PROBE_EXPORT"))
+    conn, err := grpc.NewClient(endpoint, grpc.WithTransportCredentials(insecure.NewCredentials()))
+    if err != nil { t.Fatal(err) }; defer conn.Close()
+    platformToken, runnerToken := os.Getenv("PLATFORM_SERVICE_TOKEN"), os.Getenv("RUNNER_SERVICE_TOKEN")
+    prefix := "/poligon.intelligence.v1.IntelligenceService/"
+    validators := &RemoteValidators{Intelligence: conn, Token: platformToken}
+    ctx := context.Background()
+
+    t.Run("published_catalog_export_and_both_providers", func(t *testing.T) {
+        catalog, err := IntegrationCatalog(); if err != nil { t.Fatal(err) }
+        versions := map[string]Object{}
+        for _, raw := range catalog["versions"].([]any) {
+            row := raw.(map[string]any)
+            versions[row["kind"].(string)] = Object(row)
+        }
+        if input["environment_version_id"] != versions["environment"]["id"] || input["simulator_version_id"] != versions["simulator"]["id"] {
+            t.Fatal("export does not use published catalog IDs")
+        }
+        if err := ValidateDefinition("scenario", input); err != nil { t.Fatal(err) }
+        envConn, err := grpc.NewClient(os.Getenv("INTELLIGENCE_PROBE_ENVIRONMENT_ENDPOINT"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+        if err != nil { t.Fatal(err) }; defer envConn.Close()
+        actual := &RemoteValidators{Environment: envConn, Intelligence: conn, Token: platformToken}
+        if err := actual.ValidateScenario(ctx, input, versions["environment"], versions["simulator"]); err != nil { t.Fatal(err) }
+        if err := actual.checkCapability(ctx, "intelligence", input, versions["evaluator"]); err != nil { t.Fatal(err) }
+        bad := readObject(os.Getenv("INTELLIGENCE_PROBE_EXPORT"))
+        bad["simulator_version_id"] = "a0000000-0000-4000-8000-000000000002"
+        if err := actual.ValidateScenario(ctx, bad, versions["environment"], versions["simulator"]); err == nil {
+            t.Fatal("old incompatible builtin simulator was accepted")
+        }
+    })
+
+    t.Run("published_Platform_RemoteValidators", func(t *testing.T) {
+        if _, err := validators.call(ctx, conn, prefix+"ValidateScenario", input); err != nil { t.Fatal(err) }
+        for _, kind := range []string{"simulator", "evaluator"} {
+            request := readObject(filepath.Join(fixtureDir, "capabilities-"+kind+"-request.json"))
+            result, err := validators.call(ctx, conn, prefix+"GetCapabilities", request)
+            if err != nil { t.Fatal(err) }
+            if result["supported"] != true { t.Fatal("capability rejected") }
+        }
+        bad := readObject(filepath.Join(fixtureDir, "validate-request.json"))
+        bad["template_id"] = "unknown"
+        if _, err := validators.call(ctx, conn, prefix+"ValidateScenario", bad); err == nil { t.Fatal("bad definition accepted") }
+        bad = readObject(filepath.Join(fixtureDir, "validate-request.json"))
+        bad["client_known_facts"].(map[string]any)["unsafe"] = float64(9007199254740992)
+        in, err := structpb.NewStruct(protoObject(bad)); if err != nil { t.Fatal(err) }
+        out := &structpb.Struct{}
+        bounded, cancel := context.WithTimeout(ctx, 3*time.Second); defer cancel()
+        bounded = metadata.AppendToOutgoingContext(bounded, "authorization", "Bearer "+platformToken)
+        if err := conn.Invoke(bounded, prefix+"ValidateScenario", in, out); err != nil { t.Fatal("invalid definition looked like transport failure", err) }
+        if len(out.AsMap()["errors"].([]any)) == 0 { t.Fatal("unsafe Struct accepted") }
+    })
+    t.Run("provider_definition_hashes_match_Platform_JCS", func(t *testing.T) {
+        doc := readObject(os.Getenv("INTELLIGENCE_PROBE_DEFINITIONS"))
+        for _, raw := range doc["provided_versions"].([]any) {
+            row := raw.(map[string]any)
+            _, digest, err := canonical(row["definition"])
+            if err != nil || digest != row["definition_sha256"] { t.Fatal("definition JCS hash mismatch", err) }
+        }
+    })
+
+    // Dynamic messages use the published descriptor set, including its one Control
+    // descriptor. No second generated Control package is registered in this binary.
+    raw, err := os.ReadFile(filepath.Join(fixtureDir, "intelligence.v1.protoset")); if err != nil { t.Fatal(err) }
+    fileset := &descriptorpb.FileDescriptorSet{}
+    if err := proto.Unmarshal(raw, fileset); err != nil { t.Fatal(err) }
+    files, err := protodesc.NewFiles(fileset); if err != nil { t.Fatal(err) }
+    desc, err := files.FindDescriptorByName("poligon.intelligence.v1.IntelligenceService"); if err != nil { t.Fatal(err) }
+    service := desc.(protoreflect.ServiceDescriptor)
+    call := func(name, token string, data Object, deadline bool) (*dynamicpb.Message, error) {
+        method := service.Methods().ByName(protoreflect.Name(name))
+        in, out := dynamicpb.NewMessage(method.Input()), dynamicpb.NewMessage(method.Output())
+        payload, err := json.Marshal(data); if err != nil { return nil, err }
+        if err = protojson.Unmarshal(payload, in); err != nil { return nil, err }
+        callCtx := metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+token)
+        if deadline { var cancel context.CancelFunc; callCtx, cancel = context.WithTimeout(callCtx, 3*time.Second); defer cancel() }
+        err = conn.Invoke(callCtx, prefix+name, in, out)
+        return out, err
+    }
+    text := func(msg *dynamicpb.Message, field string) string { return msg.Get(msg.Descriptor().Fields().ByName(protoreflect.Name(field))).String() }
+    t.Run("Go_to_Python_simulation_lifecycle", func(t *testing.T) {
+        request := readObject(filepath.Join(fixtureDir, "open-request.json"))
+        opened, err := call("OpenSimulation", runnerToken, request, true); if err != nil { t.Fatal(err) }
+        replay, err := call("OpenSimulation", runnerToken, request, true)
+        if err != nil || !proto.Equal(opened, replay) { t.Fatal("open replay changed", err) }
+        simID := text(opened, "simulation_id")
+        next := readObject(filepath.Join(fixtureDir, "next-request.json")); next["simulation_id"] = simID
+        first, err := call("NextClientAction", runnerToken, next, true); if err != nil { t.Fatal(err) }
+        replay, err = call("NextClientAction", runnerToken, next, true)
+        if err != nil || !proto.Equal(first, replay) { t.Fatal("step replay changed", err) }
+        if text(first, "action") != "say" { t.Fatal("expected say") }
+        example := readObject(filepath.Join(fixtureDir, "next-response.json"))
+        if text(first, "text") != example["text"] { t.Fatal("scripted fixture text mismatch") }
+        next["agent_messages"] = []string{"changed request"}
+        if _, err = call("NextClientAction", runnerToken, next, true); status.Code(err) != codes.AlreadyExists { t.Fatal("missing conflict", err) }
+        delete(next, "agent_messages")
+        for step := 1; step <= 2; step++ {
+            next["step"] = step
+            reply, err := call("NextClientAction", runnerToken, next, true); if err != nil { t.Fatal(err) }
+            if step == 2 {
+                if text(reply, "action") != "finish" || text(reply, "reason") != "script_exhausted" { t.Fatal("missing finish") }
+                b := reply.Get(reply.Descriptor().Fields().ByName("metadata_json")).Bytes()
+                var value map[string]any
+                if json.Unmarshal(b, &value) != nil || value["validity"] != "valid" { t.Fatal("validity lost") }
+            }
+        }
+        closeRequest := readObject(filepath.Join(fixtureDir, "close-request.json")); closeRequest["simulation_id"] = simID
+        closed, err := call("CloseSimulation", runnerToken, closeRequest, true); if err != nil { t.Fatal(err) }
+        replay, err = call("CloseSimulation", runnerToken, closeRequest, true)
+        if err != nil || !proto.Equal(closed, replay) { t.Fatal("close replay changed", err) }
+        // A simulation identifier cannot be used from another execution attempt.
+        next["context"].(map[string]any)["attempt_no"] = 2
+        if _, err = call("NextClientAction", runnerToken, next, true); status.Code(err) != codes.NotFound { t.Fatal("scope isolation failed", err) }
+    })
+    t.Run("service_roles_and_deadlines", func(t *testing.T) {
+        open := readObject(filepath.Join(fixtureDir, "open-request.json"))
+        if _, err := call("OpenSimulation", platformToken, open, true); status.Code(err) != codes.PermissionDenied { t.Fatal(err) }
+        if _, err := call("EvaluateSession", platformToken, Object{}, true); status.Code(err) != codes.PermissionDenied { t.Fatal(err) }
+        if _, err := call("EvaluateSession", runnerToken, Object{}, true); status.Code(err) != codes.PermissionDenied { t.Fatal(err) }
+        if _, err := call("OpenSimulation", "unknown", open, true); status.Code(err) != codes.Unauthenticated { t.Fatal(err) }
+        if _, err := call("OpenSimulation", runnerToken, open, false); status.Code(err) != codes.InvalidArgument { t.Fatal("deadline not enforced", err) }
+        in, _ := structpb.NewStruct(protoObject(input)); out := &structpb.Struct{}
+        c, cancel := context.WithTimeout(context.Background(), 3*time.Second); defer cancel()
+        c = metadata.AppendToOutgoingContext(c, "authorization", "Bearer "+runnerToken)
+        if err := conn.Invoke(c, prefix+"ValidateScenario", in, out); status.Code(err) != codes.PermissionDenied { t.Fatal(err) }
+    })
+}

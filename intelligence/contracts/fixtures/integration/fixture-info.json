@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "test_only": true,
+  "catalog_registered": false,
+  "version_ids": {
+    "simulator": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+    "evaluator": "18034ff5-9403-579b-a9b3-696992b60d7e"
+  },
+  "simulation_id_in_examples": "b30c5db3-6b0d-5452-9562-6395527f675f",
+  "platform_source": {
+    "schema_version": 1,
+    "repository": "https://github.com/aVoKaD-0/Poligon",
+    "branch": "platform",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "contracts": [
+      {
+        "path": "platform/contracts/catalog/integration.v1.json",
+        "resource": "platform-integration.v1.json",
+        "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+      },
+      {
+        "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+        "resource": "scenario-integration.v1.json",
+        "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+      }
+    ]
+  },
+  "instructions": "Version IDs come from the published Platform registration fixture. This wire probe does not register them in a target DB. Use actual Open simulation_id and bind dataset_item_id to the scenario resource before publication."
+}

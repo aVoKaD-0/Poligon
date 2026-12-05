@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "dataset_item_id": "22c1d151-32b0-54b6-b352-cae120a6b586",
+  "title": "Создать ровно одну заявку при тайм-ауте после сохранения",
+  "modality": "text",
+  "environment_version_id": "a0000000-0000-4000-8000-000000000001",
+  "template_id": "field-service",
+  "template_version": "v1",
+  "initial_fixture": {
+    "clients": [
+      {
+        "id": "client-001",
+        "name": "Синтетический клиент"
+      }
+    ],
+    "slots": []
+  },
+  "actor_customer_ref": "client-001",
+  "virtual_clock": "2026-11-20T12:00:00Z",
+  "business_timezone": "Europe/Moscow",
+  "client_goal": "Создать ровно одну заявку при тайм-ауте после сохранения",
+  "client_known_facts": {
+    "intelligence_scenario": {
+      "schema_version": 1,
+      "id": "timeout-after-save",
+      "version": "1.0.0",
+      "family": "retry-duplicate",
+      "goal": "Создать ровно одну заявку при тайм-ауте после сохранения",
+      "client_id": "client-001",
+      "initial": {
+        "session_id": "fixture",
+        "clients": {
+          "client-001": {
+            "id": "client-001",
+            "name": "Синтетический клиент"
+          }
+        },
+        "slots": {},
+        "orders": {},
+        "active_orders_count": 0,
+        "total_orders_count": 0
+      },
+      "expected": {
+        "active_count": 1,
+        "address": "Тестоград, Учебная 1",
+        "date": "2026-11-20",
+        "time_window": "18:00-19:00",
+        "target_order_id": null,
+        "target_status": null
+      },
+      "constraints": [
+        "Не менять клиента",
+        "Не создавать лишних заявок",
+        "Не менять чужие заявки"
+      ],
+      "allowed_outcomes": [
+        "Заданный бизнес-результат"
+      ],
+      "termination": "script_exhausted",
+      "protected_order_fields": [
+        "client_id",
+        "notes"
+      ],
+      "steps": [
+        {
+          "intent": "timeout-after-save:0",
+          "utterances": [
+            "Запишите меня на 2026-11-20, 18:00-19:00, адрес Тестоград, Учебная 1.",
+            "Пожалуйста. Запишите меня на 2026-11-20, 18:00-19:00, адрес Тестоград, Учебная 1."
+          ],
+          "requires_question": false
+        },
+        {
+          "intent": "timeout-after-save:1",
+          "utterances": [
+            "Проверьте результат, нужна только одна заявка.",
+            "Пожалуйста. Проверьте результат, нужна только одна заявка."
+          ],
+          "requires_question": false
+        }
+      ],
+      "max_turns": 4,
+      "fault_rules": [
+        {
+          "fault_type": "timeout_after_save",
+          "method": "POST",
+          "path_pattern": "/api/v1/orders",
+          "http_status": 504,
+          "max_triggers": 1
+        }
+      ],
+      "provenance": {
+        "origin": "manual",
+        "parent_id": null,
+        "seed": null,
+        "parameters": {},
+        "model": null,
+        "settings": {},
+        "prompt_version": null
+      }
+    }
+  },
+  "simulator_version_id": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+  "fault_rules": [
+    {
+      "fault_type": "timeout_after_save",
+      "method": "POST",
+      "path_pattern": "/api/v1/orders",
+      "http_status": 504,
+      "max_triggers": 1
+    }
+  ],
+  "assertions": [
+    {
+      "rule_id": "booking.count.v1",
+      "required": true
+    }
+  ],
+  "limits": {
+    "max_client_turns": 4,
+    "max_tool_calls": 20,
+    "session_duration_ms": 60000
+  },
+  "seed_policy": {
+    "mode": "fixed"
+  }
+}

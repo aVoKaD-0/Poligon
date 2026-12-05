@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.egg-info/
+.env
+*.sqlite3*
+output/
+build/
+dist/
+# The repository-wide docs/ exclusion must not hide the integration handoff.
+!/docs/
+/docs/*
+!/docs/integration-status.json

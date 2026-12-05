@@ -1,0 +1,41 @@
+// Inserted only into an isolated copy of the published Runner acceptance test.
+            expectedVerdict := "pass"
+            if tc.retry { expectedVerdict = "fail" }
+            var report object
+            waitFor(t, func() bool {
+                current := api(t, "GET", session, nil, 200, nil)
+                if current["status"] == "failed" { t.Fatalf("evaluation failed: %+v", current) }
+                if current["status"] != "completed" { return false }
+                report = api(t, "GET", project+"/runs/"+start["run_id"].(string)+"/report", nil, 200, nil)
+                return report["run"].(object)["status"] == "completed"
+            })
+            assessment := report["sessions"].([]any)[0].(object)["assessment"].(object)
+            if assessment["verdict"] != expectedVerdict || assessment["simulation_validity"] != "valid" {
+                t.Fatalf("want %s valid assessment, got %+v", expectedVerdict, assessment)
+            }
+            diagnostics := 0
+            artifactIDs := map[string]bool{}
+            for _, item := range report["artifact_refs"].([]any) {
+                ref := item.(object)
+                artifactIDs[ref["artifact_id"].(string)] = true
+                if ref["kind"] == "diagnostics" { diagnostics++ }
+            }
+            if diagnostics != 3 { t.Fatalf("want 3 registered normalized/provenance diagnostics, got %d", diagnostics) }
+            for _, row := range assessment["assertions"].([]any) {
+                for _, evidence := range row.(object)["evidence"].([]any) {
+                    if !artifactIDs[evidence.(object)["artifact_id"].(string)] { t.Fatal("evidence is not registered") }
+                }
+            }
+            evaluations := api(t, "GET", session+"/evaluations", nil, 200, nil)["items"].([]any)
+            if len(evaluations) != 1 || evaluations[0].(object)["status"] != "completed" {
+                t.Fatalf("expected one completed evaluation: %+v", evaluations)
+            }
+            var rows []object
+            resultPath := os.Getenv("INTELLIGENCE_WORKER_PROBE_REPORT")
+            if previous, err := os.ReadFile(resultPath); err == nil { _ = json.Unmarshal(previous, &rows) }
+            rows = append(rows, object{"case":tc.name,"orders":tc.orderCount,"verdict":assessment["verdict"],
+                "simulation_validity":assessment["simulation_validity"],"registered_diagnostics":diagnostics,
+                "report_api":"passed","evaluation_count":len(evaluations)})
+            encoded, err := json.MarshalIndent(rows, "", "  ")
+            if err != nil { t.Fatal(err) }
+            if err := os.WriteFile(resultPath, encoded, 0600); err != nil { t.Fatal(err) }

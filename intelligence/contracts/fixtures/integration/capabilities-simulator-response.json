@@ -1,0 +1,23 @@
+{
+  "supported": true,
+  "errors": [],
+  "schema_hashes": {
+    "Scenario": "f84626fb2841e01c2607470727e68aaca1933b32ec94228657800f158581e392",
+    "SessionMaterials": "9488a2660e67ced5c426b62e3cb9d255f81ef059d5acc3081220757a2dd1d08a"
+  },
+  "capability_version": "text.v1",
+  "definition": {
+    "schema_version": 1,
+    "capability_version": "text.v1",
+    "mode": "scripted",
+    "modalities": [
+      "text"
+    ],
+    "scenario_schema_version": 1,
+    "scenario_source": "client_known_facts.intelligence_scenario",
+    "termination": "script_exhausted",
+    "max_client_turns": 50,
+    "seed_support": "scripted_exact"
+  },
+  "definition_sha256": "9e3211ef20cd8aa85f7fd48aa06f0c67ffe43986c6f05032b8765dcefeebe0ba"
+}

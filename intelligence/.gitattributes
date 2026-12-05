@@ -1,0 +1,16 @@
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.proto text eol=lf
+.env* text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+*.txt text eol=lf
+# Lock entries describe exact provider Git blobs, including original line endings.
+contracts/upstream/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+contracts/proto/poligon/control/v1/control.proto -text
+# Runtime catalog hashes also refer to the exact published bytes.
+src/poligon_intelligence/data/*.json -text
+src/poligon_intelligence/worker_contracts/*.json -text
+contracts/fixtures/evaluation/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.protoset binary

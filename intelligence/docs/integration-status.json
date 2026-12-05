@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "component": "intelligence",
+  "stage": 6,
+  "stage_state": "completed_registered_material_evaluation",
+  "verified_date": "2026-12-05",
+  "provided_interfaces": [
+    {
+      "name": "Scenario export and integration configuration bound to the published Platform catalog",
+      "version": "local-text.v1 / field-service.v1 / text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/scripts/export_platform_scenarios.py",
+        "intelligence/src/poligon_intelligence/scenario_export.py",
+        "intelligence/src/poligon_intelligence/platform_catalog.py",
+        "intelligence/contracts/upstream/platform/contracts/catalog/integration.v1.json",
+        "intelligence/src/poligon_intelligence/data/platform-source.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/validate-request.json",
+        "intelligence/contracts/upstream/platform/contracts/fixtures/scenario-integration.v1.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "IntelligenceService.OpenSimulation/NextClientAction/CloseSimulation",
+      "version": "poligon.intelligence.v1 / text.v1",
+      "contract_paths": [
+        "intelligence/contracts/proto/poligon/intelligence/v1/intelligence.proto",
+        "intelligence/contracts/proto/poligon/control/v1/control.proto"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/open-request.json",
+        "intelligence/contracts/fixtures/integration/open-response.json",
+        "intelligence/contracts/fixtures/integration/next-request.json",
+        "intelligence/contracts/fixtures/integration/next-response.json",
+        "intelligence/contracts/fixtures/integration/finish-response.json",
+        "intelligence/contracts/fixtures/integration/close-request.json",
+        "intelligence/contracts/fixtures/integration/close-response.json",
+        "intelligence/contracts/fixtures/integration/intelligence.v1.protoset"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "IntelligenceService.ValidateScenario/GetCapabilities",
+      "version": "struct-proposal / text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/contracts/proto/poligon/intelligence/v1/intelligence.proto",
+        "intelligence/contracts/capabilities.v1.json",
+        "intelligence/contracts/schemas/Scenario.json",
+        "intelligence/contracts/schemas/SessionMaterials.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/validate-request.json",
+        "intelligence/contracts/fixtures/integration/validate-response.json",
+        "intelligence/contracts/fixtures/integration/validate-error-response.json",
+        "intelligence/contracts/fixtures/integration/capabilities-simulator-request.json",
+        "intelligence/contracts/fixtures/integration/capabilities-simulator-response.json",
+        "intelligence/contracts/fixtures/integration/capabilities-evaluator-request.json",
+        "intelligence/contracts/fixtures/integration/capabilities-evaluator-response.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Method-scoped Platform/Runner integration authentication",
+      "version": "local.integration.v1",
+      "contract_paths": [
+        "intelligence/INTEGRATION-STAGE2.md",
+        "intelligence/.env.integration.example",
+        "intelligence/src/poligon_intelligence/rpc_config.py"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/auth-errors.json"
+      ],
+      "state": "verified_real"
+    },
+    {
+      "name": "Provider-owned simulator/evaluator version definitions (not catalog registrations)",
+      "version": "text.v1 / intelligence-rules.v1",
+      "contract_paths": [
+        "intelligence/contracts/capabilities.v1.json"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/integration/fixture-info.json"
+      ],
+      "state": "implemented"
+    },
+    {
+      "name": "NATS evaluation worker and registered Runner/Environment material consumption",
+      "version": "poligon.cmd.evaluation.execute.v1 / local-text.v1",
+      "contract_paths": [
+        "intelligence/src/poligon_intelligence/evaluation_worker.py",
+        "intelligence/src/poligon_intelligence/evaluation_wire.py",
+        "intelligence/src/poligon_intelligence/worker_transport.py",
+        "intelligence/src/poligon_intelligence/material_adapter.py",
+        "intelligence/contracts/upstream/platform/contracts/proto/poligon/control/v1/control.proto",
+        "intelligence/contracts/upstream/platform/deploy/nats.conf",
+        "intelligence/INTEGRATION-STAGE6.md"
+      ],
+      "fixture_paths": [
+        "intelligence/contracts/fixtures/evaluation/fixture-info.json",
+        "intelligence/contracts/fixtures/evaluation/buggy/completed-envelope.json",
+        "intelligence/contracts/fixtures/evaluation/fixed/completed-envelope.json",
+        "intelligence/contracts/fixtures/evaluation/buggy/assessment.json",
+        "intelligence/contracts/fixtures/evaluation/fixed/assessment.json",
+        "intelligence/contracts/fixtures/evaluation/fixed/provenance.json"
+      ],
+      "state": "verified_real"
+    }
+  ],
+  "dependencies": [
+    {
+      "component": "platform",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "platform",
+      "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+      "contracts": [
+        {
+          "path": "platform/contracts/schemas/assessment.json",
+          "sha256": "7e3d0bdba2aee1b3bd7209ffecaadc55adde9be5cfc05ac4a57619638a81ebf4"
+        },
+        {
+          "path": "platform/contracts/schemas/scenario.json",
+          "sha256": "21c58ec545f9fcfdd3d405d68c635716afc9ec8e50ee82d727d997d02ee738a4"
+        },
+        {
+          "path": "platform/contracts/schemas/execution-manifest.json",
+          "sha256": "47f3212829252533edc1dcd29b365bd0671de3d5bd0620b5966ffd05ff3d78ba"
+        },
+        {
+          "path": "platform/contracts/schemas/artifact-ref.json",
+          "sha256": "9b50e6d37244cc9e040e26945afb76f31e32734f4ebc35e0908f3bd9e3e235b4"
+        },
+        {
+          "path": "platform/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "platform/contracts/proto/validation.proto",
+          "sha256": "265fe40bac3b2a7b033e468dac95515d7145d8d64d2ae73500aec786f506cfbb"
+        },
+        {
+          "path": "platform/contracts/catalog/builtin.v1.json",
+          "sha256": "a16e562223eb187d78b536034a6e17ec4a4cbf878cc8864b1b5fba3a30735521"
+        },
+        {
+          "path": "platform/internal/platform/validation.go",
+          "sha256": "3ba70b16f65024f8cd4a7173504cab8bca812d4c6d4f41e0c29a04474b2721f1"
+        },
+        {
+          "path": "platform/contracts/catalog/integration.v1.json",
+          "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+        },
+        {
+          "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+          "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+        },
+        {
+          "path": "platform/internal/platform/integration_catalog.go",
+          "sha256": "b121d4945089fb137b3f336ed51e7ebea44551155355cfa7fb306d0219ae6929"
+        },
+        {
+          "path": "platform/internal/platform/control.go",
+          "sha256": "449dcd3a965d9bf3eb6d64bd882bb6bb27c525289b738a6501b515744f232966"
+        },
+        {
+          "path": "platform/internal/platform/artifacts.go",
+          "sha256": "54fb15ba2b34f27ecf7fb516bc2dc9911d34e158faea7cf42565e299bcbae2bc"
+        },
+        {
+          "path": "platform/internal/platform/events.go",
+          "sha256": "a53e6e3f19e0c39e46482d7b6e96e4a8811e6d654a1da38fcfe16cab9ea450e9"
+        },
+        {
+          "path": "platform/internal/platform/runs.go",
+          "sha256": "c761ed7c6ce418bd879c56ceb783ff3daa3ddc56895e30f569e057f90fd0369d"
+        },
+        {
+          "path": "platform/deploy/nats.conf",
+          "sha256": "fa055d0a50a5b85be6e230f322e53aa95d5da096c1961ed266668c3965033f50"
+        }
+      ]
+    },
+    {
+      "component": "environment",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "Environment",
+      "commit": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
+      "contracts": [
+        {
+          "path": "environment/pkg/api/models.go",
+          "sha256": "dd8b91f851ca7a0a2f9bfd6b270276de224cb06ec30e2f9d727a2599f590ebeb"
+        },
+        {
+          "path": "environment/contracts/proto/poligon/environment/v1/environment.proto",
+          "sha256": "ccdb954f2c2744ebeff361e7d4de316e9afc9bf3741b143a9b7f4b95810daba4"
+        },
+        {
+          "path": "environment/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "24cfa4784decc869e6d5544a846931856528e68af54c82e2a8e74277873e5db3"
+        },
+        {
+          "path": "environment/contracts/schemas/finalization.json",
+          "sha256": "df3d501bef6ae95140fdbf724ceca8fc77d00d676995a3d84aae3796889101e2"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-request.json",
+          "sha256": "ce78cdb9efe8dfa9c41f7220fdf5a071f8b6a3f8f3b8fdec8e3631a37d50c053"
+        },
+        {
+          "path": "environment/contracts/fixtures/validate-response.json",
+          "sha256": "e0c2924b0cf38903b5cc04c6b7491eb4acbcdfb846f4563bd1fe20d4953aff75"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-request.json",
+          "sha256": "c08f74b84e7252f340800e1ad8d4b13546477baeae3ed0b94812e99289df1e2b"
+        },
+        {
+          "path": "environment/contracts/fixtures/finalize-response.json",
+          "sha256": "af90110bd6af75ce5f58913563736637209a5c51a587a70b5ceaff805b48c969"
+        },
+        {
+          "path": "environment/contracts/fixtures/snapshot.json",
+          "sha256": "98f470acc6aabb8d47deee8612455b7b894c5a46ef719919d6ec1a21d28ad1c9"
+        },
+        {
+          "path": "environment/contracts/fixtures/audit.ndjson",
+          "sha256": "a9d8a0f9292e57498784d635a877c08d0c8f64d403dbf0bed08dc4c3c800bd7c"
+        }
+      ]
+    },
+    {
+      "component": "runner",
+      "repository": "https://github.com/aVoKaD-0/Poligon",
+      "branch": "runner",
+      "commit": "e20706078cd512d544a27b5da7e4d459e471875b",
+      "contracts": [
+        {
+          "path": "runner/contracts/proto/poligon/control/v1/control.proto",
+          "sha256": "9e47decc2984f5a23e0f61b91e76e9c4a4db1b330384641ec71dd28d8a532845"
+        },
+        {
+          "path": "runner/contracts/fixtures/simulation.status.v1.ndjson",
+          "sha256": "6eefe70b9755f2c6eba4e03eee6c68b9ecabc5d8c4718d66a7a7eb6d2ffe88bc"
+        },
+        {
+          "path": "runner/contracts/fixtures/execution-manifest.v1.json",
+          "sha256": "bb1712f50e5e6f21d3ad3654c1dadfdc1784c8b7e126590e61e4bae914f5762a"
+        },
+        {
+          "path": "runner/internal/execution/journal.go",
+          "sha256": "f7aeb4a1b9b0c3b9bee88f21b918976ee49907e3521b898d133e00e65236658e"
+        },
+        {
+          "path": "runner/internal/execution/dialogue.go",
+          "sha256": "b078a78c0bc13b6eaedd5fc2b5458afaa114893018f4ed8589c5f5aeb1886a2a"
+        },
+        {
+          "path": "runner/internal/execution/engine.go",
+          "sha256": "8f47e3473914c3cc015e43cbd91a89fd5221144890463306c8975dee056e4c38"
+        },
+        {
+          "path": "runner/docs/integration.md",
+          "sha256": "f5d7b58b26eb26fe9d281e776902b9ca10f4c1d771285fc3a60d4fc5fde5b18c"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "Full Python regression suite and evaluation boundaries",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
+      "result": "passed",
+      "mode": "test_double",
+      "reason": "99 tests passed, including original business/catalog/export checks and 19 worker tests. Worker boundary/recovery cases use explicit doubles: source SHA/scope/manifest/evaluator drift, invalid/unknown validity, audit ID collision and nil Go slices, Register/PubAck loss, restart, duplicate/conflict, cancellation, capacity and lease loss."
+    },
+    {
+      "name": "Actual Python TCP gRPC regressions",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
+      "result": "passed",
+      "mode": "real",
+      "reason": "The full suite also starts actual local RPC endpoints for simulation lifecycle, role authentication, retries, deadlines, cancellation and scope isolation. Not a substitute for shared-system checks."
+    },
+    {
+      "name": "Published Runner through NATS evaluation and actual Platform report API",
+      "command": ".venv/Scripts/python.exe scripts/verify_evaluation_chain.py",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Actual pinned Platform, Runner, Environment, Python RPC and worker; PostgreSQL 19.0, NATS 2.11.9 with published ACL, MinIO built from official source 0d7408fc9969, Go 1.27.3. TestPublishedTextExecution plus two Go subtests passed. Deterministic HTTP test agents: buggy created 2 orders and got fail, fixed created 1 and got pass. Each produced one completed evaluation, three registered diagnostics and assessment; Platform accepted schema/context/hash/version/ValidateAssessment and returned the result through report API. Worker received no DB or MinIO root credentials."
+    },
+    {
+      "name": "Wheel includes exact catalog and worker schema resources",
+      "command": ".venv/Scripts/python.exe scripts/verify_package_resources.py",
+      "result": "passed",
+      "mode": "real",
+      "reason": "Built ordinary wheel; all six JSON runtime resources match exact source bytes."
+    },
+    {
+      "name": "Exact source snapshots and hash locks",
+      "command": ".venv/Scripts/python.exe -m unittest discover -s tests -q",
+      "result": "passed",
+      "mode": "real",
+      "reason": "All 33 snapshots match provider Git blob hashes. Source export avoids Windows checkout line-ending conversion. Source runtime artifacts are never normalized in place."
+    },
+    {
+      "name": "Compile Python modules",
+      "command": ".venv/Scripts/python.exe -m compileall -q src scripts examples",
+      "result": "passed",
+      "mode": "real",
+      "reason": ""
+    },
+    {
+      "name": "Live extended manual evaluation, prolonged heartbeat/cancel/lease expiry and network redelivery",
+      "command": "Platform stage 7 shared acceptance",
+      "result": "not_run",
+      "mode": "real",
+      "reason": "These worker boundaries have explicit double-based tests, but were not exercised as prolonged/fault-injected jobs on the shared native stack. Production TLS, voice, load and live LLM are outside this stage."
+    }
+  ],
+  "blocked_by": [],
+  "run_instructions": {
+    "readme": "INTEGRATION-STAGE6.md",
+    "env_template": ".env.integration.example"
+  },
+  "source_hash_method": "sha256 of exact provider Git blob bytes from git show <full-commit>:<repository-relative-path>; upstream snapshots are marked -text",
+  "limitations": [
+    "Intelligence integration stages 2, 4 and 6 are complete. Platform owns the next stage 7 broader acceptance.",
+    "Actual canonical buggy/fixed text chain passed locally with deterministic HTTP test agents; these agents are not live external models.",
+    "Worker v1 is an explicit single-host loopback integration profile, with one process per persistent local SQLite database. Production TLS and scaling are not supplied.",
+    "Published fixture IDs were registered in the disposable test DB only. Seed/register in another target DB through normal Platform API and catalog command.",
+    "Normalized diagnostics preserve source ArtifactRef/SHA/line mapping. Audit IDs are derived only for the new copy; original wall-clock IDs and null Go message slices remain unchanged in source files.",
+    "No product rule, Scenario/SessionMaterials schema, simulator, evaluator or existing RPC wire field was changed.",
+    "Live extended manual/cancel/lease/redelivery scenarios, voice, initial-order bootstrap, load and live LLM remain outside the performed shared check."
+  ],
+  "catalog_source": {
+    "schema_version": 1,
+    "repository": "https://github.com/aVoKaD-0/Poligon",
+    "branch": "platform",
+    "commit": "2bbe2ec03329b296c7d39db638314e9315b7bfb1",
+    "contracts": [
+      {
+        "path": "platform/contracts/catalog/integration.v1.json",
+        "resource": "platform-integration.v1.json",
+        "sha256": "6bdd25904dce9a3c054ee5e25063cb1b9a603f44da12759287cddfa52ff435d0"
+      },
+      {
+        "path": "platform/contracts/fixtures/scenario-integration.v1.json",
+        "resource": "scenario-integration.v1.json",
+        "sha256": "32b285bf91acd7e5091206c1641fee3a4de4dbe9b620f5a3a7b48a0e960e7a70"
+      }
+    ]
+  },
+  "version_ids": {
+    "environment": "a0000000-0000-4000-8000-000000000001",
+    "simulator": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+    "evaluator": "18034ff5-9403-579b-a9b3-696992b60d7e"
+  }
+}
