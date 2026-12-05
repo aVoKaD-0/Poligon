@@ -7,6 +7,8 @@ import { AuthPage } from './components/AuthPage'
 import { DataNotice } from './components/DataNotice'
 import { Header } from './components/Header'
 import { LandingPage } from './components/LandingPage'
+import { OverviewHero } from './components/OverviewPage'
+import { ProjectCreationForm } from './components/ProjectCreationForm'
 import { ProjectWorkspace } from './components/ProjectWorkspace'
 
 type Auth =
@@ -98,6 +100,13 @@ export function App() {
     retryProfile()
   }
 
+  function onProjectCreated(projectId: string) {
+    setState(previous => previous.kind === 'ready' ? {
+      kind: 'ready',
+      profile: { ...previous.profile, project_roles: [...previous.profile.project_roles, { project_id: projectId, role: 'owner' }] },
+    } : previous)
+  }
+
   return (
     <>
       <a className="skip-link" href="#main" onClick={event => {
@@ -116,7 +125,8 @@ export function App() {
           connection={state.kind === 'error' ? { error: state.error, retry: retryProfile } : undefined} />}
         {!showLanding && profile && <>
           {logoutError && <p className="notice notice-error" role="alert">Не удалось выйти. {logoutError}</p>}
-          <ProjectSelection key={profile.id} api={api} profile={profile} route={route} navigate={navigate} />
+          <ProjectSelection key={profile.id} api={api} profile={profile} route={route} navigate={navigate}
+            onProjectCreated={onProjectCreated} />
         </>}
       </main>
     </>
@@ -125,8 +135,9 @@ export function App() {
 
 const roleNames = { owner: 'Владелец', editor: 'Редактор', viewer: 'Просмотр' }
 
-function ProjectSelection({ api, profile, route, navigate }: {
+function ProjectSelection({ api, profile, route, navigate, onProjectCreated }: {
   api: PlatformApi; profile: Profile; route: string; navigate: (next: string) => void
+  onProjectCreated: (id: string) => void
 }) {
   const selectionKey = 'poligon-platform:project:' + profile.id
   const [selectedId, setSelectedId] = useState(() => {
@@ -137,25 +148,29 @@ function ProjectSelection({ api, profile, route, navigate }: {
     }
   })
   const [revision, setRevision] = useState(0)
+  const [creating, setCreating] = useState(false)
+  const projectPicker = useRef<HTMLSelectElement>(null)
   const projects = useLoad(api.projects, revision)
   const project = projects.data?.find(item => item.id === selectedId)
     ?? (projects.data?.length === 1 ? projects.data[0] : undefined)
   const role = profile.project_roles.find(item => item.project_id === project?.id)?.role
 
+  function selectProject(id: string) {
+    setSelectedId(id)
+    try {
+      sessionStorage.setItem(selectionKey, id)
+    } catch {
+      // The project remains selected for the lifetime of this page.
+    }
+  }
+
   return <>
     <DataNotice resource={projects} label="Не удалось загрузить проекты" />
     {projects.error && <button className="secondary" onClick={() => setRevision(value => value + 1)}>Обновить проекты</button>}
-    {projects.data?.length === 0 && <p className="empty panel">У вашего аккаунта пока нет доступных проектов.</p>}
     {Boolean(projects.data?.length) && <div className="project-bar panel">
       <label>Проект
-        <select value={project?.id ?? ''} onChange={event => {
-          const next = event.target.value
-          setSelectedId(next)
-          try {
-            sessionStorage.setItem(selectionKey, next)
-          } catch {
-            // The project remains selected for the lifetime of this page.
-          }
+        <select ref={projectPicker} value={project?.id ?? ''} onChange={event => {
+          selectProject(event.target.value)
           if (project && route.startsWith('run/')) navigate('history')
         }}>
           <option value="" disabled>Выберите проект</option>
@@ -164,7 +179,22 @@ function ProjectSelection({ api, profile, route, navigate }: {
       </label>
       {role && <span>{roleNames[role]}</span>}
     </div>}
-    {!project && Boolean(projects.data?.length) && <p className="empty panel">Выберите проект, чтобы открыть его данные.</p>}
+    {!project && projects.data && <OverviewHero
+      description={projects.data.length
+        ? 'Выберите проект, чтобы настроить и создать прогон.'
+        : 'Чтобы создать первый прогон, создайте проект или попросите владельца добавить вас в существующий.'}
+      onStart={() => {
+        if (projectPicker.current) projectPicker.current.focus()
+        else setCreating(true)
+      }} />}
+    {creating && <ProjectCreationForm api={api} csrfToken={profile.csrf_token} onClose={() => setCreating(false)}
+      onCreated={id => {
+        onProjectCreated(id)
+        selectProject(id)
+        setCreating(false)
+        setRevision(value => value + 1)
+        navigate('overview')
+      }} />}
     {project && <ProjectWorkspace key={project.id} api={api} profile={profile} project={project}
       canWrite={role === 'owner' || role === 'editor'} route={route} navigate={navigate} />}
   </>
