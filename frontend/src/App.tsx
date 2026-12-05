@@ -6,6 +6,7 @@ import { useLoad } from './api/useLoad'
 import { AuthPage } from './components/AuthPage'
 import { DataNotice } from './components/DataNotice'
 import { Header } from './components/Header'
+import { LandingPage } from './components/LandingPage'
 import { ProjectWorkspace } from './components/ProjectWorkspace'
 
 type Auth =
@@ -14,7 +15,7 @@ type Auth =
   | { kind: 'error'; error: string }
   | { kind: 'ready'; profile: Profile }
 
-const currentRoute = () => window.location.hash.slice(1) || 'overview'
+const currentRoute = () => window.location.hash.slice(1)
 
 export function App() {
   const [state, setState] = useState<Auth>({ kind: 'loading' })
@@ -30,14 +31,23 @@ export function App() {
   }), [])
 
   useEffect(() => {
-    const change = () => {
-      setRoute(currentRoute())
-      window.scrollTo(0, 0)
-      document.getElementById('main')?.focus({ preventScroll: true })
-    }
+    const change = () => setRoute(currentRoute())
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
+
+  useEffect(() => {
+    if (route === 'how-it-works') {
+      const guide = document.getElementById(route)
+      guide?.scrollIntoView()
+      guide?.focus({ preventScroll: true })
+      return
+    }
+    if (route) {
+      window.scrollTo(0, 0)
+      document.getElementById('main')?.focus({ preventScroll: true })
+    }
+  }, [route])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,6 +84,7 @@ export function App() {
   }
 
   const profile = state.kind === 'ready' ? state.profile : undefined
+  const showLanding = route === 'home' || route === 'how-it-works' || (!route && !profile)
   const section = route === 'scenarios' ? 'scenarios'
     : route === 'history' || route.startsWith('run/') ? 'history' : 'overview'
 
@@ -88,13 +99,15 @@ export function App() {
         event.preventDefault()
         document.getElementById('main')?.focus()
       }}>Перейти к содержимому</a>
-      <Header section={section} signedIn={Boolean(profile)} name={profile?.name} loggingOut={loggingOut}
+      <Header section={section} publicPage={showLanding} signedIn={Boolean(profile)} name={profile?.name} loggingOut={loggingOut}
         onLogout={() => { if (profile) void logout(profile) }} />
       <main id="main" className="container workspace" tabIndex={-1}>
-        {state.kind === 'loading' && <p className="notice" role="status">Проверяем вход в Platform…</p>}
-        {state.kind === 'guest' && <AuthPage notice={state.notice} />}
-        {state.kind === 'error' && <AuthPage connection={{ error: state.error, retry: retryProfile }} />}
-        {profile && <>
+        {showLanding && <LandingPage signedIn={Boolean(profile)} />}
+        {!showLanding && state.kind === 'loading' && <p className="notice" role="status">Проверяем вход в Platform…</p>}
+        {!showLanding && state.kind === 'guest' && <AuthPage registration={route === 'register'} notice={state.notice} />}
+        {!showLanding && state.kind === 'error' && <AuthPage registration={route === 'register'}
+          connection={{ error: state.error, retry: retryProfile }} />}
+        {!showLanding && profile && <>
           {logoutError && <p className="notice notice-error" role="alert">Не удалось выйти. {logoutError}</p>}
           <ProjectSelection key={profile.id} api={api} profile={profile} route={route} navigate={navigate} />
         </>}
