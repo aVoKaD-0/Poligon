@@ -6,7 +6,6 @@ let vite
 let createPlatformApi
 let PlatformError
 let idempotentAction
-let loginUrl
 
 before(async () => {
   vite = await createServer({
@@ -17,7 +16,6 @@ before(async () => {
   const keys = await vite.ssrLoadModule('/src/api/idempotency.ts')
   createPlatformApi = api.createPlatformApi
   PlatformError = api.PlatformError
-  loginUrl = api.loginUrl
   idempotentAction = keys.idempotentAction
 })
 after(async () => { await vite?.close() })
@@ -35,7 +33,6 @@ test('profile and logout stay same-origin, use the fixed prefix and handle a mis
   ]
   const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift())
   const api = createPlatformApi(() => expired++)
-  assert.equal(loginUrl, '/api/v1/auth/login')
   await assert.rejects(api.profile(signal()), error => error instanceof PlatformError && error.status === 401)
   const me = await api.profile(signal())
   await api.logout(me.csrf_token)
@@ -47,6 +44,35 @@ test('profile and logout stay same-origin, use the fixed prefix and handle a mis
   assert.equal(logout.headers['X-CSRF-Token'], 'csrf-from-me')
   assert.ok(fetch.mock.calls.every(call => call.arguments[1].credentials === 'same-origin'))
   assert.ok(fetch.mock.calls.slice(0, 2).every(call => !('X-CSRF-Token' in call.arguments[1].headers)))
+})
+
+test('password registration opens a session and a failed login does not report session expiry', async t => {
+  const credentials = { username: 'test-user', password: 'a test passphrase' }
+  const responses = [
+    json({ id: 'user', name: 'Тест' }, 201),
+    json({ id: 'user', name: 'Тест', csrf_token: 'csrf-from-me', project_roles: [] }),
+    json(errorBody('INVALID_CREDENTIALS', 'Incorrect credentials'), 401),
+    json(errorBody('USERNAME_UNAVAILABLE', 'Login already taken'), 409),
+  ]
+  const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift())
+  let expired = 0
+  const api = createPlatformApi(() => expired++)
+  await api.register({ ...credentials, name: 'Тест' })
+  assert.equal((await api.profile(signal())).csrf_token, 'csrf-from-me')
+  await assert.rejects(api.login(credentials), /Неверный логин или пароль/)
+  await assert.rejects(api.register(credentials), /логин уже занят/)
+  assert.equal(expired, 0)
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments[0]), [
+    '/api/v1/auth/register', '/api/v1/me', '/api/v1/auth/login', '/api/v1/auth/register',
+  ])
+  for (const [index, body] of [[0, { ...credentials, name: 'Тест' }], [2, credentials], [3, credentials]]) {
+    const request = fetch.mock.calls[index].arguments[1]
+    assert.equal(request.method, 'POST')
+    assert.equal(request.credentials, 'same-origin')
+    assert.equal(request.headers['Content-Type'], 'application/json')
+    assert.equal(request.headers['X-CSRF-Token'], undefined)
+    assert.deepEqual(JSON.parse(request.body), body)
+  }
 })
 
 test('resources and session events keep their project scope and follow the proper cursor', async t => {
