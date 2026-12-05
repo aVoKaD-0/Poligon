@@ -3,11 +3,12 @@ import type { RunInput } from '../api/platform.generated'
 import { evaluatorLabel, versionChoices } from '../types/poligon'
 import type { Catalog } from '../types/poligon'
 
-export function ScenarioForm({ catalog, scenarioId, maxConcurrency, pending, error, onClose, onSubmit }: {
+export function ScenarioForm({ catalog, scenarioId, maxConcurrency, pending, canSubmit, error, onClose, onSubmit }: {
   catalog: Catalog
   scenarioId?: string
   maxConcurrency: number
   pending: boolean
+  canSubmit: boolean
   error: string
   onClose: () => void
   onSubmit: (input: RunInput) => void
@@ -50,12 +51,13 @@ export function ScenarioForm({ catalog, scenarioId, maxConcurrency, pending, err
     }}>
       <form onSubmit={event => {
         event.preventDefault()
-        if (!pending && valid) onSubmit({
+        if (canSubmit && !pending && valid) onSubmit({
           agent_version_id: agentId, scenario_version_ids: [...scenarioIds].sort(), evaluator_version_id: evaluatorId,
           repeats: Number(repeats), seed: Number(seed), concurrency: Number(concurrency),
         })
       }}>
-        <h2 id="form-title">Новый прогон</h2>
+        <h2 id="form-title">Создать прогон</h2>
+        {!canSubmit && <p className="notice" role="status">Для запуска опубликуйте в проекте совместимые версии агента, сценария и оценщика.</p>}
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         <label>Версия агента
           <select value={agentId} disabled={pending} onChange={event => {
@@ -96,7 +98,9 @@ export function ScenarioForm({ catalog, scenarioId, maxConcurrency, pending, err
         {scenarioIds.length > 100 && <p role="status">Выберите до 100 версий сценариев.</p>}
         <div className="form-actions">
           <button type="button" className="secondary" disabled={pending} onClick={onClose}>Отмена</button>
-          <button type="submit" className="primary" disabled={!valid || pending}>{pending ? 'Запускаем…' : 'Запустить'}</button>
+          <button type="submit" className="primary" disabled={!canSubmit || !valid || pending}>
+            {pending ? 'Создаём прогон…' : 'Создать прогон'}
+          </button>
         </div>
       </form>
     </dialog>

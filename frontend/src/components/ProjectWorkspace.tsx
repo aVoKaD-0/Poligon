@@ -103,10 +103,12 @@ export function ProjectWorkspace({ api, profile, project, canWrite, route, navig
         {section === 'history' ? <HistoryPage runs={runs} />
           : section === 'scenarios'
             ? <ScenariosPage scenarios={catalog.data?.scenarios} runs={runs} canStart={id => canStart && !pending && compatibleScenarios.has(id)} onStart={openForm} />
-            : <OverviewPage runs={runs} canStart={canStart && !pending} onStart={() => openForm()} />}
+            : <OverviewPage runs={runs} canStart={canWrite && Boolean(catalog.data) && !catalog.error && !pending}
+              onStart={() => openForm()} />}
       </>}
     {form?.route === route && catalog.data && canWrite && <ScenarioForm catalog={catalog.data}
       scenarioId={form.scenarioId} maxConcurrency={Math.min(20, project.concurrency)} pending={pending}
+      canSubmit={canStart}
       error={submitError} onClose={() => setForm(undefined)} onSubmit={start} />}
   </>
 }

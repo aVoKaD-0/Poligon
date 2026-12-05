@@ -8,6 +8,27 @@ interface OverviewProps {
   onStart: () => void
 }
 
+export function OverviewHero({ description, onStart, disabled = false }: {
+  description: string
+  onStart: () => void
+  disabled?: boolean
+}) {
+  return (
+    <section className="hero" aria-labelledby="hero-title">
+      <WireframeMesh />
+      <div className="hero-content">
+        <p className="eyebrow">Испытательный стенд</p>
+        <h1 id="hero-title">Обзор стенда</h1>
+        <p className="hero-description">{description}</p>
+        <button type="button" className="primary" disabled={disabled} onClick={onStart}>
+          <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M5 2.5L15 9 5 15.5V2.5Z" stroke="currentColor" strokeWidth="1.5" /></svg>
+          Создать прогон
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export function OverviewPage({ runs, canStart, onStart }: OverviewProps) {
   const records = runs ?? []
   const passed = records.filter(run => run.verdict === 'pass').length
@@ -23,18 +44,8 @@ export function OverviewPage({ runs, canStart, onStart }: OverviewProps) {
   ]
   return (
     <>
-      <section className="hero" aria-labelledby="hero-title">
-        <WireframeMesh />
-        <div className="hero-content">
-          <p className="eyebrow">Испытательный стенд</p>
-          <h1 id="hero-title">Обзор стенда</h1>
-          <p className="hero-description">Проверьте, совпадает ли ответ ИИ-агента с результатом в тестовой среде.</p>
-          <button className="primary" disabled={!canStart} onClick={onStart}>
-            <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M5 2.5L15 9 5 15.5V2.5Z" stroke="currentColor" strokeWidth="1.5" /></svg>
-            Новый прогон
-          </button>
-        </div>
-      </section>
+      <OverviewHero disabled={!canStart} onStart={onStart}
+        description="Проверьте, совпадает ли ответ ИИ-агента с результатом в тестовой среде." />
       <section className="block" aria-labelledby="metrics-title">
         <div className="section-heading"><h2 id="metrics-title">Показатели стенда</h2><span>По выбранному проекту</span></div>
         <div className="metric-grid">
