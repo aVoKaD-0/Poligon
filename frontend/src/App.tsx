@@ -93,6 +93,11 @@ export function App() {
     setAuthRevision(value => value + 1)
   }
 
+  function onAuthenticated() {
+    navigate('overview')
+    retryProfile()
+  }
+
   return (
     <>
       <a className="skip-link" href="#main" onClick={event => {
@@ -104,9 +109,11 @@ export function App() {
       <main id="main" className="container workspace" tabIndex={-1}>
         {showLanding && <LandingPage signedIn={Boolean(profile)} />}
         {!showLanding && state.kind === 'loading' && <p className="notice" role="status">Проверяем вход в Platform…</p>}
-        {!showLanding && state.kind === 'guest' && <AuthPage registration={route === 'register'} notice={state.notice} />}
-        {!showLanding && state.kind === 'error' && <AuthPage registration={route === 'register'}
-          connection={{ error: state.error, retry: retryProfile }} />}
+        {!showLanding && (state.kind === 'guest' || state.kind === 'error') && <AuthPage
+          key={route === 'register' ? 'register' : 'login'} registration={route === 'register'}
+          api={api} onAuthenticated={onAuthenticated}
+          notice={state.kind === 'guest' ? state.notice : undefined}
+          connection={state.kind === 'error' ? { error: state.error, retry: retryProfile } : undefined} />}
         {!showLanding && profile && <>
           {logoutError && <p className="notice notice-error" role="alert">Не удалось выйти. {logoutError}</p>}
           <ProjectSelection key={profile.id} api={api} profile={profile} route={route} navigate={navigate} />
