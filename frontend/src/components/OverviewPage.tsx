@@ -1,24 +1,24 @@
-import type { Run } from '../types/poligon'
+import type { RunSummary } from '../types/poligon'
 import { RunTable } from './RunTable'
 import { WireframeMesh } from './WireframeMesh'
 
 interface OverviewProps {
-  runs?: Run[]
+  runs?: RunSummary[]
   canStart: boolean
   onStart: () => void
 }
 
 export function OverviewPage({ runs, canStart, onStart }: OverviewProps) {
   const records = runs ?? []
-  const passed = records.filter(run => run.status === 'passed').length
-  const defects = records.filter(run => run.status === 'defect').length
+  const passed = records.filter(run => run.verdict === 'pass').length
+  const defects = records.filter(run => run.verdict === 'fail').length
   const measured = records.flatMap(run => run.duration === null ? [] : [run.duration])
   const duration = measured.length ? Math.round(measured.reduce((total, seconds) => total + seconds, 0) / measured.length) : '—'
   const recent = records.slice(0, 16).reverse()
   const metrics = [
     { label: 'Всего прогонов', value: runs?.length ?? '—', unit: '', color: 'blue', bars: [] },
-    { label: 'Успешность', value: passed + defects ? Math.round(passed * 100 / (passed + defects)) : '—', unit: passed + defects ? '%' : '', hint: 'Успешные из прогонов с вердиктом', color: 'mint', bars: recent.map(run => run.status === 'passed' ? 90 : 6) },
-    { label: 'С дефектами', value: runs ? defects : '—', unit: '', color: 'amber', bars: recent.map(run => run.status === 'defect' ? 90 : 6) },
+    { label: 'Успешность', value: passed + defects ? Math.round(passed * 100 / (passed + defects)) : '—', unit: passed + defects ? '%' : '', hint: 'Успешные из прогонов с вердиктом', color: 'mint', bars: recent.map(run => run.verdict === 'pass' ? 90 : 6) },
+    { label: 'С дефектами', value: runs ? defects : '—', unit: '', color: 'amber', bars: recent.map(run => run.verdict === 'fail' ? 90 : 6) },
     { label: 'Среднее время', value: duration, unit: measured.length ? ' с' : '', hint: 'По прогонам с указанным временем', color: 'violet', bars: recent.map(run => Math.min((run.duration ?? 0) * 3, 100)) },
   ]
   return (
@@ -28,7 +28,7 @@ export function OverviewPage({ runs, canStart, onStart }: OverviewProps) {
         <div className="hero-content">
           <p className="eyebrow">Испытательный стенд</p>
           <h1 id="hero-title">Обзор стенда</h1>
-          <p className="hero-description">Проверьте, совпадает ли ответ ИИ-агента с результатом в тестовой CRM.</p>
+          <p className="hero-description">Проверьте, совпадает ли ответ ИИ-агента с результатом в тестовой среде.</p>
           <button className="primary" disabled={!canStart} onClick={onStart}>
             <svg width="17" height="17" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M5 2.5L15 9 5 15.5V2.5Z" stroke="currentColor" strokeWidth="1.5" /></svg>
             Новый прогон
@@ -36,7 +36,7 @@ export function OverviewPage({ runs, canStart, onStart }: OverviewProps) {
         </div>
       </section>
       <section className="block" aria-labelledby="metrics-title">
-        <div className="section-heading"><h2 id="metrics-title">Показатели стенда</h2><span>За всё время</span></div>
+        <div className="section-heading"><h2 id="metrics-title">Показатели стенда</h2><span>По выбранному проекту</span></div>
         <div className="metric-grid">
           {metrics.map(metric => (
             <article className="metric panel" key={metric.label}>
