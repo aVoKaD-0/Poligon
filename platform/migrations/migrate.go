@@ -4,41 +4,47 @@ import (
 	"context"
 	"embed"
 	"errors"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed *.sql
 var files embed.FS
 
+var steps = [...]string{"001_initial.sql", "002_password_accounts.sql"}
+
+const Version = len(steps)
+
 func Apply(ctx context.Context, pool *pgxpool.Pool) error {
-	tx, e := pool.Begin(ctx)
-	if e != nil {
-		return e
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, e = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(70697000)"); e != nil {
-		return e
+	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(70697000)"); err != nil {
+		return err
 	}
 	var exists bool
-	if e = tx.QueryRow(ctx, "SELECT to_regclass('public.schema_migrations') IS NOT NULL").Scan(&exists); e != nil {
-		return e
+	if err = tx.QueryRow(ctx, "SELECT to_regclass('public.schema_migrations') IS NOT NULL").Scan(&exists); err != nil {
+		return err
 	}
+	var version int
 	if exists {
-		var version int
-		if e = tx.QueryRow(ctx, "SELECT max(version) FROM schema_migrations").Scan(&version); e != nil {
-			return e
+		if err = tx.QueryRow(ctx, "SELECT coalesce(max(version),0) FROM schema_migrations").Scan(&version); err != nil {
+			return err
 		}
-		if version != 1 {
+		if version < 1 || version > Version {
 			return errors.New("unsupported database schema version")
 		}
-		return tx.Commit(ctx)
 	}
-	b, e := files.ReadFile("001_initial.sql")
-	if e != nil {
-		return e
-	}
-	if _, e = tx.Exec(ctx, string(b)); e != nil {
-		return e
+	for _, step := range steps[version:] {
+		sql, err := files.ReadFile(step)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, string(sql)); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }

@@ -37,6 +37,19 @@ type fixture struct {
 
 func integrationDB(t *testing.T) *DB {
 	t.Helper()
+	db := emptyIntegrationDB(t)
+	ctx := context.Background()
+	if err := migrations.Apply(ctx, db.Pool); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrations.Apply(ctx, db.Pool); err != nil {
+		t.Fatal("idempotent migrations", err)
+	}
+	return db
+}
+
+func emptyIntegrationDB(t *testing.T) *DB {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set; integration test requires real PostgreSQL")
@@ -64,12 +77,6 @@ func integrationDB(t *testing.T) *DB {
 		_, _ = admin.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 		admin.Close()
 	})
-	if e = migrations.Apply(ctx, pool); e != nil {
-		t.Fatal(e)
-	}
-	if e = migrations.Apply(ctx, pool); e != nil {
-		t.Fatal("idempotent migrations", e)
-	}
 	return &DB{pool}
 }
 func (f *fixture) request(method, path string, o any, headers map[string]string) *httptest.ResponseRecorder {

@@ -64,7 +64,7 @@ func run() error {
 		return app.SeedCatalog(ctx)
 	}
 	var version int
-	if e = pool.QueryRow(ctx, "SELECT max(version) FROM schema_migrations").Scan(&version); e != nil || version != 1 {
+	if e = pool.QueryRow(ctx, "SELECT max(version) FROM schema_migrations").Scan(&version); e != nil || version != migrations.Version {
 		return errors.New("run platform migrate before serve")
 	}
 	if len(os.Args) == 4 && os.Args[1] == "quota" {

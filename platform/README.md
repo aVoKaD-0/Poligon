@@ -48,7 +48,7 @@ go run ./cmd/platform serve
 
 ## Контракты
 
-- `contracts/openapi/platform.v1.json`: OpenAPI 3.1, 42 пути и 56 операций.
+- `contracts/openapi/platform.v1.json`: OpenAPI 3.1, 43 пути и 58 операций.
 - `contracts/openapi/client.ts`: сгенерированные TypeScript-типы и клиент JSON API.
 - `contracts/proto/poligon/control/v1/control.proto`: восемь Control RPC.
 - `gen/controlv1`: сгенерированный Go transport.
@@ -65,7 +65,20 @@ go run ./cmd/platform serve
 
 ## Авторизация
 
-Local auth включается только явным `APP_ENV=local` при отсутствии `OIDC_ISSUER`. Для OIDC задать issuer, client ID и при необходимости client secret. Сервер реализует code flow с PKCE и проверяет state, nonce, issuer, audience, подпись и сроки токена.
+Platform поддерживает три варианта входа. Для собственных аккаунтов и регистрации задайте `AUTH_MODE=password` и оставьте `OIDC_ISSUER` пустым. Для OIDC оставьте `AUTH_MODE` пустым и задайте issuer, client ID и при необходимости client secret. Сервер реализует code flow с PKCE и проверяет state, nonce, issuer, audience, подпись и сроки токена. Вход разработчика доступен при `APP_ENV=local` с пустыми `AUTH_MODE` и `OIDC_ISSUER`.
+
+В режиме паролей:
+
+| Запрос | Тело | Ответ |
+| --- | --- | --- |
+| `POST /api/v1/auth/register` | `{ "username": "...", "password": "...", "name": "..." }` (`name` необязателен) | `201`, ID и имя, новая cookie-сессия |
+| `POST /api/v1/auth/login` | `{ "username": "...", "password": "..." }` | `200`, ID и имя, новая cookie-сессия |
+| `GET /api/v1/me` | — | Профиль, роли и CSRF-токен текущей сессии |
+| `POST /api/v1/auth/logout` | — | Отзывает текущую сессию |
+
+Вход и регистрация принимают `application/json` и требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`. CSRF-токен до первого входа не нужен. При размещении UI на одном адресе используйте `credentials: 'same-origin'`, затем читайте `/me` и передавайте `X-CSRF-Token` для записи. `GET /auth/login` в режиме паролей отвечает `405`. Логин сохраняется в нижнем регистре и уникален без учёта регистра. Пароли длиной 15–128 символов хранятся как Argon2id-дайджесты с отдельной случайной солью. Регистрация возвращает `409 USERNAME_UNAVAILABLE` для занятого логина, вход — `401 INVALID_CREDENTIALS` для неизвестного логина или неверного пароля. Регистрация создаёт только аккаунт и сессию. Пользователь создаёт проект через `POST /api/v1/projects` или получает доступ от владельца.
+
+Один аккаунт может одновременно работать с разных устройств. Каждому входу выдаётся отдельная сессия, выход отзывает только её. Сессии разработчика, выданные до включения режима паролей, не дают доступ в этом режиме. Таблица аккаунтов и сессий общая для экземпляров Platform с той же PostgreSQL. Ограничение запросов паролей действует на экземпляр: 20 регистраций и 60 входов с одного адреса в минуту, не более двух операций с паролями одновременно. За Nginx с loopback-привязкой `HTTP_ADDR` задайте `AUTH_TRUST_PROXY=true` и перезаписывайте `X-Real-IP` директивой `proxy_set_header X-Real-IP $remote_addr;`. Размещайте API за HTTPS, кроме локальной проверки на loopback. Перед обновлением бинарника запустите `platform migrate` новой версией. Миграция 2 добавляет хранение паролей без удаления существующих пользователей или проектов.
 
 ```sh
 docker compose --profile oidc up -d keycloak
@@ -73,7 +86,7 @@ docker compose --profile oidc up -d keycloak
 
 Для Go-процесса на хосте: `OIDC_ISSUER=http://localhost:8081/realms/poligon`, `OIDC_CLIENT_ID=poligon-platform`, пустой `OIDC_CLIENT_SECRET`. Импортирован local-only пользователь `developer` с паролем `local-development-only`. Для контейнерного OIDC issuer должен разрешаться одинаково из браузера и контейнера; настроить общий DNS/reverse proxy. Профиль Compose предназначен для локальной разработки.
 
-Cookie-сессия непрозрачная, срок 8 часов; в БД только hash. Cookie HttpOnly/SameSite=Lax, production — Secure. Изменяющие запросы требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`, и `X-CSRF-Token` из `/me`. Logout отзывает серверную сессию и закрывает SSE при следующей проверке доступа. Email не используется как ключ пользователя.
+Cookie-сессия непрозрачная, срок 8 часов; в БД только hash. Cookie HttpOnly и SameSite=Lax. Nginx и приложения за HTTPS используют Secure cookie. Изменяющие запросы требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`, и `X-CSRF-Token` из `/me`. Logout отзывает серверную сессию и закрывает SSE при следующей проверке доступа. Email не используется как ключ пользователя.
 
 Роли: owner управляет участниками и credentials, editor редактирует версии и запускает испытания, viewer читает. Последнего owner удалить или понизить нельзя. Чужие ресурсы отвечают 404.
 

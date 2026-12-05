@@ -35,7 +35,12 @@ export type CredentialPage = { "items": Array<Credential>; "next_cursor": string
 export type RunPage = { "items": Array<Run>; "next_cursor": string | null };
 export type SessionPage = { "items": Array<Session>; "next_cursor": string | null };
 export type EvaluationPage = { "items": Array<Evaluation>; "next_cursor": string | null };
+export type PasswordLoginInput = { "username": string; "password": string };
+export type PasswordRegisterInput = { "username": string; "password": string; "name"?: string };
+export type PasswordSession = { "id": string; "name": string };
 export type Operations = {
+  loginWithPassword: { request: PasswordLoginInput; response: PasswordSession; path: Record<string, unknown> };
+  registerWithPassword: { request: PasswordRegisterInput; response: PasswordSession; path: Record<string, unknown> };
   logout: { request: unknown; response: Record<string, unknown>; path: Record<string, unknown> };
   getProfile: { request: unknown; response: Profile; path: Record<string, unknown> };
   listProjects: { request: unknown; response: ProjectPage; path: Record<string, unknown> };
@@ -105,6 +110,14 @@ export async function platformRequest<K extends keyof Operations>(operation: K, 
   return await response.json() as Operations[K]['response'];
 }
 const routes = {
+  "loginWithPassword": {
+    "method": "POST",
+    "path": "/api/v1/auth/login"
+  },
+  "registerWithPassword": {
+    "method": "POST",
+    "path": "/api/v1/auth/register"
+  },
   "logout": {
     "method": "POST",
     "path": "/api/v1/auth/logout"

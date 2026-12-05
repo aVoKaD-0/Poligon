@@ -70,6 +70,21 @@ def route(method,path,operation,response=None,request=None,status=200,etag=False
 P='/projects/{project_id}'
 route('get','/auth/login','login',status=302);route('get','/auth/callback','callback',status=302,params=[parameter('code',required=True),parameter('state',required=True)])
 for p in ['/api/v1/auth/login','/api/v1/auth/callback']:paths[p]['get']['security']=[]
+paths['/api/v1/auth/login']['get']['description']='Browser navigation for OIDC or local developer authentication. Use POST in password mode.'
+paths['/api/v1/auth/login']['get']['responses']['405']={'description':'Password mode requires POST.', 'content':{'application/json':{'schema':ref('APIError')}}}
+schemas['PasswordLoginInput']=obj({'username':S,'password':{'type':'string','format':'password','minLength':15,'maxLength':128}})
+schemas['PasswordRegisterInput']=obj({**schemas['PasswordLoginInput']['properties'],'name':{'type':'string','minLength':1,'maxLength':80}},['username','password'])
+schemas['PasswordSession']=obj({'id':U,'name':S})
+for operation,path,request,status in [
+    ('loginWithPassword','/auth/login','PasswordLoginInput',200),
+    ('registerWithPassword','/auth/register','PasswordRegisterInput',201),
+]:
+    route('post',path,operation,'PasswordSession',request,status,
+          description='Available in AUTH_MODE=password. Uses a matching Origin and issues a new cookie session. Read /me for the CSRF token.')
+    op=paths['/api/v1'+path]['post']
+    op['security']=[]
+    op['parameters']=[parameter('Origin','header',S,True)]
+    op['responses'][str(status)]['headers']={'Set-Cookie':{'schema':S,'description':'Session and CSRF cookies (separate Set-Cookie fields).'}}
 route('post','/auth/logout','logout',J);route('get','/me','getProfile','Profile')
 route('get','/projects','listProjects','ProjectPage',page=True);route('post','/projects','createProject','Project','ProjectInput',201)
 route('get',P,'getProject','Project');route('patch',P,'updateProject','Project','ProjectInput',etag=True)

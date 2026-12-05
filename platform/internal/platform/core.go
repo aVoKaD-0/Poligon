@@ -29,6 +29,8 @@ type Object = map[string]any
 
 type Config struct {
 	Env, HTTPAddr, GRPCAddr, DatabaseURL, NATSURL, NATSUser, NATSPassword string
+	AuthMode                                                              string
+	TrustAuthProxy                                                        bool
 	Origin, OIDCIssuer, OIDCClientID, OIDCClientSecret                    string
 	S3Endpoint, S3PublicEndpoint, S3AccessKey, S3SecretKey, S3Bucket      string
 	S3TLS                                                                 bool
@@ -42,6 +44,8 @@ type Config struct {
 
 func LoadConfig() (Config, error) {
 	c := Config{Env: os.Getenv("APP_ENV"), HTTPAddr: env("HTTP_ADDR", ":8080"), GRPCAddr: env("GRPC_ADDR", ":9090"), DatabaseURL: os.Getenv("DATABASE_URL"), NATSURL: env("NATS_URL", "nats://localhost:4222"), NATSUser: os.Getenv("NATS_USER"), NATSPassword: os.Getenv("NATS_PASSWORD"), Origin: env("PUBLIC_ORIGIN", "http://localhost:8080"), OIDCIssuer: os.Getenv("OIDC_ISSUER"), OIDCClientID: os.Getenv("OIDC_CLIENT_ID"), OIDCClientSecret: os.Getenv("OIDC_CLIENT_SECRET"), S3Endpoint: env("S3_ENDPOINT", "localhost:9000"), S3PublicEndpoint: env("S3_PUBLIC_ENDPOINT", env("S3_ENDPOINT", "localhost:9000")), S3AccessKey: os.Getenv("S3_ACCESS_KEY"), S3SecretKey: os.Getenv("S3_SECRET_KEY"), S3Bucket: env("S3_BUCKET", "poligon-evidence"), S3TLS: os.Getenv("S3_TLS") == "true", TLSCert: os.Getenv("GRPC_TLS_CERT"), TLSKey: os.Getenv("GRPC_TLS_KEY"), TLSCA: os.Getenv("GRPC_TLS_CA"), AllowedHosts: strings.FieldsFunc(os.Getenv("AGENT_ALLOWED_HOSTS"), func(r rune) bool { return r == ',' }), AllowPrivate: os.Getenv("ALLOW_PRIVATE_AGENTS") == "true", GlobalConcurrency: 50, GlobalEvaluations: 20, ServiceTokens: map[string]string{"runner": os.Getenv("RUNNER_SERVICE_TOKEN"), "environment": os.Getenv("ENVIRONMENT_SERVICE_TOKEN"), "intelligence": os.Getenv("INTELLIGENCE_SERVICE_TOKEN")}}
+	c.AuthMode = os.Getenv("AUTH_MODE")
+	c.TrustAuthProxy = os.Getenv("AUTH_TRUST_PROXY") == "true"
 	var err error
 	for key, target := range map[string]*int{"GLOBAL_CONCURRENCY": &c.GlobalConcurrency, "GLOBAL_EVALUATION_CONCURRENCY": &c.GlobalEvaluations} {
 		if raw := os.Getenv(key); raw != "" {
@@ -66,13 +70,28 @@ func LoadConfig() (Config, error) {
 	if e != nil || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return c, errors.New("PUBLIC_ORIGIN must be an origin without path")
 	}
+	if c.AuthMode != "" && c.AuthMode != "password" {
+		return c, errors.New("AUTH_MODE must be password or unset")
+	}
+	if c.AuthMode == "password" {
+		loopback := u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()
+		if c.OIDCIssuer != "" || (u.Scheme != "https" && !loopback) {
+			return c, errors.New("password auth requires HTTPS (or localhost) and an unset OIDC_ISSUER")
+		}
+	}
+	if c.TrustAuthProxy {
+		host, _, err := net.SplitHostPort(c.HTTPAddr)
+		if err != nil || !net.ParseIP(host).IsLoopback() {
+			return c, errors.New("AUTH_TRUST_PROXY requires a loopback HTTP_ADDR")
+		}
+	}
 	for _, v := range c.ServiceTokens {
 		if c.Env == "local" && len(v) < 24 {
 			return c, errors.New("local service tokens must be at least 24 characters")
 		}
 	}
-	if c.Env == "production" && (u.Scheme != "https" || c.AllowPrivate || c.TLSCA == "" || c.TLSCert == "" || c.TLSKey == "" || c.OIDCIssuer == "" || !c.S3TLS) {
-		return c, errors.New("production requires HTTPS, OIDC, mTLS, S3 TLS and public agent networks")
+	if c.Env == "production" && (u.Scheme != "https" || c.AllowPrivate || c.TLSCA == "" || c.TLSCert == "" || c.TLSKey == "" || (c.OIDCIssuer == "" && c.AuthMode != "password") || !c.S3TLS) {
+		return c, errors.New("production requires HTTPS, OIDC or password auth, mTLS, S3 TLS and public agent networks")
 	}
 	return c, nil
 }

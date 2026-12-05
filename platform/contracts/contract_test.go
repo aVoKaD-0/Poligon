@@ -73,7 +73,7 @@ func TestOpenAPIHasUniqueOperations(t *testing.T) {
 			ids[op.ID] = true
 		}
 	}
-	if len(ids) != 56 {
+	if len(ids) != 58 {
 		t.Fatalf("expected complete REST surface, got %d operations", len(ids))
 	}
 }

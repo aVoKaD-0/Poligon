@@ -19,6 +19,8 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/cyberphone/json-canonicalization/go/src/webpki.org/jsoncanonicalizer"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/poligon/platform/migrations"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
@@ -31,13 +33,14 @@ type Validators interface {
 	CheckCompatibility(context.Context, Object, []Object, Object) error
 }
 type App struct {
-	metrics    metrics
-	DB         *DB
-	Config     Config
-	Validators Validators
-	Store      *ArtifactStore
-	OIDC       *oidc.Provider
-	OAuth      oauth2.Config
+	passwordGate authGate
+	metrics      metrics
+	DB           *DB
+	Config       Config
+	Validators   Validators
+	Store        *ArtifactStore
+	OIDC         *oidc.Provider
+	OAuth        oauth2.Config
 }
 type identity struct {
 	ID, Name, CSRF string
@@ -107,7 +110,7 @@ func (a *App) Handler() http.Handler {
 		defer c()
 		var v int
 		e := a.DB.Pool.QueryRow(ctx, "SELECT max(version) FROM schema_migrations").Scan(&v)
-		if e != nil || v != 1 {
+		if e != nil || v != migrations.Version {
 			writeJSON(w, 503, Object{"status": "not_ready"})
 			return
 		}
@@ -116,6 +119,8 @@ func (a *App) Handler() http.Handler {
 		writeJSON(w, 200, Object{"status": "ready", "outbox_delayed": lag, "nats_connected": a.metrics.broker.Load(), "validators_configured": a.Validators != nil})
 	})
 	m.HandleFunc("GET /api/v1/auth/login", a.wrap(a.login))
+	m.HandleFunc("POST /api/v1/auth/login", a.wrap(a.passwordLogin))
+	m.HandleFunc("POST /api/v1/auth/register", a.wrap(a.passwordRegister))
 	m.HandleFunc("GET /api/v1/auth/callback", a.wrap(a.callback))
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/v1/me", a.wrap(a.me))
@@ -200,7 +205,7 @@ func (a *App) identity(r *http.Request) (identity, error) {
 		return u, fail(401, "UNAUTHENTICATED", "Требуется вход")
 	}
 	var csrfHash string
-	e = a.DB.Pool.QueryRow(r.Context(), "SELECT u.id::text,u.name,s.csrf_hash,s.expires_at FROM web_sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=$1 AND expires_at>now()", hash([]byte(s.Value))).Scan(&u.ID, &u.Name, &csrfHash, &u.Expires)
+	e = a.DB.Pool.QueryRow(r.Context(), "SELECT u.id::text,u.name,s.csrf_hash,s.expires_at FROM web_sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=$1 AND expires_at>now() AND (u.issuer=$2)=$3", hash([]byte(s.Value)), passwordIssuer, a.Config.AuthMode == "password").Scan(&u.ID, &u.Name, &csrfHash, &u.Expires)
 	if e != nil || subtle.ConstantTimeCompare([]byte(csrfHash), []byte(hash([]byte(c.Value)))) != 1 {
 		return u, fail(401, "UNAUTHENTICATED", "Сессия истекла")
 	}
@@ -208,18 +213,37 @@ func (a *App) identity(r *http.Request) (identity, error) {
 	return u, nil
 }
 func (a *App) setCookie(w http.ResponseWriter, name, value string, age int) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, Secure: a.Config.Env != "local", SameSite: http.SameSiteLaxMode, MaxAge: age})
+	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, Secure: a.Config.Env != "local" || strings.HasPrefix(a.Config.Origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: age})
 }
-func (a *App) newSession(ctx context.Context, w http.ResponseWriter, user string) error {
+
+type sessionExecutor interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+func insertSession(ctx context.Context, db sessionExecutor, user string) (string, string, error) {
 	s, c := token(), token()
-	_, e := a.DB.Pool.Exec(ctx, "INSERT INTO web_sessions(token_hash,user_id,csrf_hash,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')", hash([]byte(s)), user, hash([]byte(c)))
-	if e == nil {
-		a.setCookie(w, "poligon_session", s, 28800)
-		a.setCookie(w, "poligon_csrf", c, 28800)
-	}
-	return e
+	_, err := db.Exec(ctx, "INSERT INTO web_sessions(token_hash,user_id,csrf_hash,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')", hash([]byte(s)), user, hash([]byte(c)))
+	return s, c, err
 }
+
+func (a *App) writeSessionCookies(w http.ResponseWriter, session, csrf string) {
+	a.setCookie(w, "poligon_session", session, 28800)
+	a.setCookie(w, "poligon_csrf", csrf, 28800)
+}
+
+func (a *App) newSession(ctx context.Context, w http.ResponseWriter, user string) error {
+	s, c, err := insertSession(ctx, a.DB.Pool, user)
+	if err == nil {
+		a.writeSessionCookies(w, s, c)
+	}
+	return err
+}
+
 func (a *App) login(w http.ResponseWriter, r *http.Request) (any, error) {
+	if a.Config.AuthMode == "password" {
+		w.Header().Set("Allow", "POST")
+		return nil, fail(405, "METHOD_NOT_ALLOWED", "Для входа отправьте POST с логином и паролем")
+	}
 	if a.Config.Env == "local" && a.OIDC == nil {
 		var id string
 		e := a.DB.Pool.QueryRow(r.Context(), "INSERT INTO users(id,issuer,subject,name) VALUES($1,'local','developer','Local developer') ON CONFLICT(issuer,subject) DO UPDATE SET name=excluded.name RETURNING id::text", ID()).Scan(&id)
