@@ -8,8 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "start": "node demo/server.mjs",
-    "demo": "node demo/server.mjs --api-only",
+    "start": "vite preview",
     "test": "node --test"
   },
   "dependencies": {
