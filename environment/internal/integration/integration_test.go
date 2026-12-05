@@ -344,6 +344,35 @@ func TestAttemptLifecycle(t *testing.T) {
 	}
 }
 
+func TestRestartRejectsLostAttempt(t *testing.T) {
+	newServer := func() (*Server, *httptest.Server) {
+		m := store.NewManager()
+		s := New(m, "runner", "platform", nil, "control")
+		crm := httptest.NewServer(s.HTTP(handler.NewHandler(m, service.NewService(m))))
+		t.Cleanup(crm.Close)
+		return s, crm
+	}
+	const id = "crm-1"
+	_, before := newServer()
+	open := makeRequest(http.MethodPost, before.URL+"/api/v1/attempts", "runner", id, testScope, bytes.NewReader(fixture(t, "open-request.json")))
+	httpCall(t, open, http.StatusCreated)
+	state := func(url string) *http.Request {
+		return makeRequest(http.MethodGet, url+"/api/v1/state", "runner", id, testScope, nil)
+	}
+	httpCall(t, state(before.URL), http.StatusOK)
+	before.Close()
+
+	restarted, after := newServer()
+	httpCall(t, state(after.URL), http.StatusForbidden)
+	client := env.NewEnvironmentServiceClient(serveRPC(t, restarted.GRPC()))
+	reply, err := client.FinalizeAttempt(auth(t.Context(), "runner"), &env.FinalizeAttemptRequest{
+		Context: testScope.proto(), EnvironmentSessionId: id,
+	})
+	if status.Code(err) != codes.PermissionDenied || reply != nil {
+		t.Fatalf("finalizing lost attempt: reply=%v err=%v", reply, err)
+	}
+}
+
 func TestPublishedArtifactFixtures(t *testing.T) {
 	var response env.FinalizeAttemptResponse
 	if err := protojson.Unmarshal(fixture(t, "finalize-response.json"), &response); err != nil {

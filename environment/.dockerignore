@@ -1,0 +1,15 @@
+**
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!contracts/
+!contracts/**
+!gen/
+!gen/**
+!internal/
+!internal/**
+!pkg/
+!pkg/**
+**/*_test.go
+**/.env*
