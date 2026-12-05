@@ -75,6 +75,18 @@ test('password registration opens a session and a failed login does not report s
   }
 })
 
+test('creating a first project submits its name with the session CSRF token', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => json({ id: 'new-project', name: 'Проверка' }, 201))
+  const result = await createPlatformApi().createProject({ name: 'Проверка' }, 'csrf')
+  const [url, options] = fetch.mock.calls[0].arguments
+  assert.equal(result.id, 'new-project')
+  assert.equal(url, '/api/v1/projects')
+  assert.equal(options.method, 'POST')
+  assert.equal(options.credentials, 'same-origin')
+  assert.equal(options.headers['X-CSRF-Token'], 'csrf')
+  assert.deepEqual(JSON.parse(options.body), { name: 'Проверка' })
+})
+
 test('resources and session events keep their project scope and follow the proper cursor', async t => {
   const captured = []
   t.mock.method(globalThis, 'fetch', async path => {
