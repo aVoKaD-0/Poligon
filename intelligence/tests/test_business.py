@@ -216,6 +216,25 @@ class ServiceTests(unittest.TestCase):
 
     def open(self): return self.service.open(self.scope, uid("open"), self.s)["simulation_id"]
 
+    def test_catalog_dialogues_resume_after_every_turn(self):
+        for sid, scenario in catalog().items():
+            with self.subTest(scenario=sid):
+                scope = self.scope.model_copy(update={"session_id": uid(sid)})
+                service = self.service
+                sim = service.open(scope, uid("open-" + sid), scenario)["simulation_id"]
+                for step, script in enumerate(scenario.steps):
+                    messages = ["На какое время?"] if script.requires_question else (["Хорошо"] if step else [])
+                    reply = service.next(scope, uid(f"{sid}-{step}"), sim, step, messages)
+                    self.assertEqual(reply["action"]["intent"], script.intent)
+                    self.assertIn(reply["action"]["text"], script.utterances)
+                    service = Intelligence(Store(self.path))
+                    replay = service.next(scope, uid(f"retry-{sid}-{step}"), sim, step, messages)
+                    self.assertEqual(reply, replay)
+                end = service.next(scope, uid("end-" + sid), sim, len(scenario.steps), ["Готово"])
+                self.assertEqual(end["action"]["reason"], "script_exhausted")
+                self.assertEqual(end["metadata"]["validity"], "valid")
+                self.assertTrue(service.close(scope, uid("close-" + sid), sim)["closed"])
+
     def test_retries_restart_and_step_conflicts(self):
         sim = self.open()
         first = self.service.next(self.scope, uid("next"), sim, 0, [])

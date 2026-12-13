@@ -17,6 +17,8 @@ import time
 
 import grpc
 from poligon_intelligence.platform_catalog import load_catalog
+from poligon_intelligence.scenarios import catalog
+from poligon_intelligence.scenario_export import platform_definition
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,7 +59,7 @@ def export_component(commit, component, destination):
 
 def main():
     shared = load_catalog()
-    platform_commit = shared.source["commit"]
+    platform_commit = "e925ff0bffd38e923fa540f6e8f5222b775cc4fb"
     lock = json.loads((ROOT / "contracts/upstream.lock.json").read_text())
     environment_commit = next(row["commit"] for row in lock if row["path"].startswith("environment/"))
     output = ROOT / "output/go-clients"
@@ -73,8 +75,22 @@ def main():
             s.bind(("127.0.0.1", 0))
             return f"127.0.0.1:{s.getsockname()[1]}"
     intelligence_endpoint, environment_endpoint = endpoint(), endpoint()
-    export = output / "exported"
-    subprocess.run([sys.executable, str(ROOT / "scripts/export_platform_scenarios.py"), "--output", str(export)],
+    export = output / ("exported-" + secrets.token_hex(6))
+    eligible, blocked = [], []
+    for sid, scenario in catalog().items():
+        if scenario.initial.orders:
+            try:
+                platform_definition(scenario)
+            except ValueError as exc:
+                if "Initial orders" not in str(exc):
+                    raise
+                blocked.append(sid)
+                continue
+            raise RuntimeError("Recheck initial order support with Environment")
+        eligible.append(sid)
+    print("Blocked by initial orders:", blocked, flush=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/export_platform_scenarios.py"), "--output", str(export),
+                    *[arg for sid in eligible for arg in ("--scenario", sid)]],
                    cwd=ROOT, check=True, stdout=subprocess.PIPE)
     env = dict(os.environ, INTELLIGENCE_PROFILE="integration", INTELLIGENCE_TOKEN="",
         INTELLIGENCE_BIND=intelligence_endpoint, INTELLIGENCE_DB=str(output / f"probe-{secrets.token_hex(8)}.sqlite3"),
@@ -104,6 +120,7 @@ def main():
             print(result.stdout, end="")
             (output / "go-test.log").write_text(result.stdout, encoding="utf-8")
             report = {"platform_commit": platform_commit, "environment_commit": environment_commit,
+                "exported": eligible, "blocked_initial_orders": blocked,
                 "result": "passed" if result.returncode == 0 else "failed", "mode": "real",
                 "runtime": "Exported scenario -> published Go RemoteValidators -> actual Environment and Python processes",
                 "catalog_registered": False, "version_id_source": shared.source,

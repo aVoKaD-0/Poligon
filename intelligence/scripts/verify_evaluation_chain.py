@@ -3,6 +3,7 @@
 Actual Platform/PostgreSQL/NATS ACL/MinIO/Runner/Environment/Python worker.
 Deterministic HTTP agents are test fixtures. No colleague checkout is modified.
 """
+import argparse
 import base64
 from contextlib import ExitStack, closing
 import json
@@ -18,7 +19,7 @@ import urllib.request
 from verify_go_clients import export_component
 
 ROOT = Path(__file__).resolve().parents[1]
-PINS = {"platform": "2bbe2ec03329b296c7d39db638314e9315b7bfb1", "environment": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
+PINS = {"platform": "e925ff0bffd38e923fa540f6e8f5222b775cc4fb", "environment": "dd89ab16af83b719a28d393bfcd46d75f4fa12c2",
         "runner": "e20706078cd512d544a27b5da7e4d459e471875b"}
 
 
@@ -42,6 +43,9 @@ def wait_http(url, processes):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--restart-worker", action="store_true", help="Crash after saving the first result and wait for real NATS redelivery")
+    restart = parser.parse_args().restart_worker
     if os.name != "nt":
         raise ValueError("This native helper targets Windows; run documented services separately on other systems")
     pg = Path(os.getenv("POLIGON_TEST_POSTGRES_BIN", r"C:\Program Files\PostgreSQL\19\bin"))
@@ -55,6 +59,9 @@ def main():
     # Extend the published Runner test with report/assessment checks, only here.
     test = source/"runner/cmd/runner/integration_test.go"
     original = test.read_text(encoding="utf-8")
+    if restart:
+        # The real broker waits 30s before redelivery. Extend only the test polling budget.
+        original = original.replace("time.Now().Add(20 * time.Second)", "time.Now().Add(60 * time.Second)")
     capture = 'if err := os.WriteFile(filepath.Join(filepath.Dir(os.Getenv("INTELLIGENCE_WORKER_PROBE_REPORT")), tc.name+"-"+kind+".raw"), data, 0600); err != nil { t.Fatal(err) }\n\t\t\t\treturn data'
     if original.count("return data") != 1: raise ValueError("Published artifact download test changed")
     original = original.replace("return data", capture)
@@ -139,18 +146,30 @@ def main():
                 ENVIRONMENT_CONTROL_TOKEN=passwords["environment"], PLATFORM_SERVICE_TOKEN=passwords["validator"], RUNNER_SERVICE_TOKEN=passwords["runner"]))
             start("platform", [platform_binary, "serve"], platform_env, source/"platform")
             wait_http("http://"+addresses["http"]+"/readyz", processes)
-            start("evaluation-worker", [sys.executable, "-m", "poligon_intelligence.cli", "worker"], worker_env)
+            worker_cmd = [sys.executable, "-m", "poligon_intelligence.cli", "worker"]
+            crash_cmd = [sys.executable, ROOT/"tests/crash_before_publish.py"]
+            worker = start("evaluation-worker", crash_cmd if restart else worker_cmd, worker_env)
             until = time.monotonic()+15
             while "evaluation worker ready" not in (run/"evaluation-worker.log").read_text():
                 if processes[-1].poll() is not None or time.monotonic()>until:
                     raise RuntimeError("Evaluation worker did not become ready")
                 time.sleep(0.1)
             print("Running real Runner -> registered artifacts -> NATS evaluation -> report", flush=True)
-            command(["go", "test", "-count=1", "-v", "-run", "^TestPublishedTextExecution$", "./cmd/runner"],
-                source/"runner", runner_env, name="go-chain", timeout=300)
+            runner = start("go-chain", ["go", "test", "-count=1", "-v", "-run", "^TestPublishedTextExecution$", "./cmd/runner"],
+                           runner_env, source/"runner")
+            if restart:
+                while worker.poll() is None and runner.poll() is None and time.monotonic() < until + 180:
+                    time.sleep(0.1)
+                if worker.poll() != 73:
+                    raise RuntimeError("Did not reach planned crash before result publication")
+                start("restarted-worker", worker_cmd, worker_env)
+            runner.communicate(timeout=300)
+            if runner.returncode:
+                raise RuntimeError("Runner acceptance failed, see go-chain.log")
             cases = json.loads((run/"cases.json").read_text())
             assert [x["verdict"] for x in cases] == ["fail", "pass"]
             result = {"result": "passed", "mode": "real", "pins": PINS, "cases": cases,
+                "restart_before_first_publication": restart,
                 "http_agents": "deterministic test fixtures", "worker_received_database_or_storage_keys": False,
                 "run_directory": str(run)}
             (run/"result.json").write_text(json.dumps(result, indent=2)+"\n")
