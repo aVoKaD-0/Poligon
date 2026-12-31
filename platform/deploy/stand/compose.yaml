@@ -1,0 +1,186 @@
+# Whole Poligon stand on one host. Build contexts are the neighbour directories of the
+# monorepo, so run it from a checkout that contains all services (branch main).
+#
+# Every service shares the network namespace of "net": Runner and the Intelligence worker
+# accept loopback addresses only, and presigned S3 links must have the same host name for
+# the browser and for the workers.
+name: poligon-stand
+
+x-shared: &shared
+  network_mode: service:net
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-platform: &platform
+  image: poligon/platform:${POLIGON_VERSION:-local}
+  build: { context: ../.. }
+  network_mode: service:net
+  env_file: [.env]
+  logging: *logging
+
+services:
+  net:
+    image: alpine:3.22.1
+    command: [sleep, infinity]
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8000}:8000"
+      - "${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
+      - "${S3_BIND:-127.0.0.1}:9000:9000"
+
+  postgres:
+    <<: *shared
+    image: postgres:17.6-alpine
+    command: [postgres, -c, listen_addresses=127.0.0.1]
+    environment:
+      POSTGRES_DB: platform_db
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run env.py first}
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U platform -d platform_db"], interval: 3s, timeout: 3s, retries: 30 }
+    depends_on: { net: { condition: service_started } }
+
+  nats:
+    <<: *shared
+    image: nats:2.11.9-alpine
+    command: [-c, /etc/nats/nats.conf]
+    environment: [NATS_PLATFORM_PASSWORD, NATS_RUNNER_PASSWORD, NATS_INTELLIGENCE_PASSWORD]
+    volumes:
+      - ../nats.conf:/etc/nats/nats.conf:ro
+      - nats:/data
+    healthcheck: { test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8222/healthz"], interval: 3s, timeout: 3s, retries: 30 }
+    depends_on: { net: { condition: service_started } }
+
+  minio:
+    <<: *shared
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: [server, /data, --address, ":9000", --console-address, "127.0.0.1:9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?run env.py first}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?run env.py first}
+    volumes: [minio:/data]
+    healthcheck: { test: [CMD, mc, ready, local], interval: 5s, timeout: 5s, retries: 30 }
+    depends_on: { net: { condition: service_started } }
+
+  migrate:
+    <<: *platform
+    command: [migrate]
+    depends_on: { postgres: { condition: service_healthy } }
+  seed:
+    <<: *platform
+    command: [seed]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  seed-integration:
+    <<: *platform
+    command: [seed-integration]
+    depends_on: { seed: { condition: service_completed_successfully } }
+  storage:
+    <<: *platform
+    command: [prepare-storage]
+    depends_on:
+      minio: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  environment:
+    <<: *shared
+    image: poligon/environment:${POLIGON_VERSION:-local}
+    build: { context: ../../../environment }
+    environment:
+      ENVIRONMENT_MODE: integration
+      ENVIRONMENT_HTTP_ADDR: 127.0.0.1:8081
+      ENVIRONMENT_GRPC_ADDR: 127.0.0.1:9091
+      ENVIRONMENT_CONTROL_ADDR: 127.0.0.1:9090
+      ENVIRONMENT_CONTROL_TOKEN: ${ENVIRONMENT_SERVICE_TOKEN}
+      PLATFORM_SERVICE_TOKEN: ${PLATFORM_SERVICE_TOKEN}
+      RUNNER_SERVICE_TOKEN: ${RUNNER_SERVICE_TOKEN}
+    volumes: [environment:/var/lib/environment]
+    depends_on: { net: { condition: service_started } }
+
+  intelligence-rpc: &intelligence
+    <<: *shared
+    image: poligon/intelligence:${POLIGON_VERSION:-local}
+    build: { context: ../../../intelligence, dockerfile: ../platform/deploy/stand/intelligence.Dockerfile }
+    command: [serve, --profile, integration]
+    environment:
+      INTELLIGENCE_BIND: 127.0.0.1:9092
+      INTELLIGENCE_DB: /data/simulator.sqlite3
+      PLATFORM_SERVICE_TOKEN: ${PLATFORM_SERVICE_TOKEN}
+      RUNNER_SERVICE_TOKEN: ${RUNNER_SERVICE_TOKEN}
+    volumes: [intelligence:/data]
+    depends_on: { net: { condition: service_started } }
+  intelligence-worker:
+    <<: *intelligence
+    command: [worker]
+    environment:
+      INTELLIGENCE_CONTROL_ADDR: 127.0.0.1:9090
+      INTELLIGENCE_CONTROL_TOKEN: ${INTELLIGENCE_SERVICE_TOKEN}
+      INTELLIGENCE_NATS_URL: nats://127.0.0.1:4222
+      INTELLIGENCE_NATS_PASSWORD: ${NATS_INTELLIGENCE_PASSWORD}
+      INTELLIGENCE_ARTIFACT_HOSTS: ${S3_PUBLIC_ENDPOINT:-localhost:9000}
+      INTELLIGENCE_WORKER_DB: /data/worker.sqlite3
+    depends_on: { platform: { condition: service_healthy } }
+
+  platform:
+    <<: *platform
+    restart: unless-stopped
+    command: [serve]
+    healthcheck: { test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/readyz"], interval: 5s, timeout: 3s, retries: 30 }
+    depends_on:
+      seed-integration: { condition: service_completed_successfully }
+      storage: { condition: service_completed_successfully }
+      nats: { condition: service_healthy }
+
+  runner:
+    <<: *shared
+    image: poligon/runner:${POLIGON_VERSION:-local}
+    build: { context: ../../../runner }
+    environment:
+      RUNNER_MODE: local
+      RUNNER_NATS_URL: nats://127.0.0.1:4222
+      RUNNER_NATS_USER: runner
+      RUNNER_NATS_PASSWORD: ${NATS_RUNNER_PASSWORD}
+      RUNNER_CONTROL_ADDR: 127.0.0.1:9090
+      RUNNER_CONTROL_TOKEN: ${RUNNER_SERVICE_TOKEN}
+      RUNNER_ENVIRONMENT_URL: http://127.0.0.1:8081
+      RUNNER_ENVIRONMENT_GRPC_ADDR: 127.0.0.1:9091
+      RUNNER_ENVIRONMENT_TOKEN: ${RUNNER_SERVICE_TOKEN}
+      RUNNER_INTELLIGENCE_GRPC_ADDR: 127.0.0.1:9092
+      RUNNER_INTELLIGENCE_TOKEN: ${RUNNER_SERVICE_TOKEN}
+      RUNNER_UPLOAD_HOSTS: ${S3_PUBLIC_ENDPOINT:-localhost:9000}
+      RUNNER_AGENT_HOSTS: ${AGENT_ALLOWED_HOSTS}
+      RUNNER_HTTP_JSON_PROPOSAL: "true"
+    depends_on: { platform: { condition: service_healthy } }
+
+  # Contract examples instead of TesterService, ConnectionService and DeliveryService.
+  contract-double:
+    <<: *shared
+    profiles: [demo]
+    image: poligon/contract-double:${POLIGON_VERSION:-local}
+    build: { context: ../.., dockerfile: deploy/stand/double.Dockerfile }
+    environment: [PLATFORM_SERVICE_TOKEN, DELIVERY_GATEWAY_TOKEN]
+    depends_on: { net: { condition: service_started } }
+
+  web:
+    <<: *shared
+    profiles: [demo]
+    image: poligon/web:${POLIGON_VERSION:-local}
+    build: &web { context: ../../../frontend, dockerfile: ../platform/deploy/stand/web.Dockerfile }
+    volumes:
+      - ./nginx/demo.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/api.inc:/etc/nginx/api.inc:ro
+    depends_on: { platform: { condition: service_healthy } }
+  web-https:
+    <<: *shared
+    profiles: [https]
+    image: poligon/web:${POLIGON_VERSION:-local}
+    build: *web
+    volumes:
+      - ./nginx/https.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/api.inc:/etc/nginx/api.inc:ro
+      - ${CERTS_DIR:-./nginx/certs}:/etc/nginx/certs:ro
+    depends_on: { platform: { condition: service_healthy } }
+
+volumes: { postgres: {}, nats: {}, minio: {}, environment: {}, intelligence: {} }

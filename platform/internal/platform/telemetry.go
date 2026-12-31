@@ -89,7 +89,10 @@ func (a *App) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	fmt.Fprintf(w, "platform_http_requests_total %d\nplatform_http_errors_total %d\nplatform_http_duration_seconds_sum %g\nplatform_sse_connections %d\n", a.metrics.requests.Load(), a.metrics.errors.Load(), float64(a.metrics.latencyMicros.Load())/1e6, a.metrics.sse.Load())
 	for name, sql := range map[string]string{"outbox_pending": "SELECT count(*) FROM outbox WHERE published_at IS NULL", "outbox_lag_seconds": "SELECT coalesce(extract(epoch FROM now()-min(created_at)),0)::bigint FROM outbox WHERE published_at IS NULL", "sessions_queued": "SELECT count(*) FROM sessions WHERE status='queued'", "sessions_running": "SELECT count(*) FROM sessions WHERE status='running'", "execution_retries": "SELECT count(*) FROM execution_attempts WHERE attempt_no>1", "expired_leases": "SELECT count(*) FROM execution_attempts WHERE status='expired'", "stale_results_rejected": "SELECT count(*) FROM stale_results", "queue_oldest_seconds": "SELECT coalesce(extract(epoch FROM now()-min(a.created_at)),0)::bigint FROM execution_attempts a JOIN sessions s ON s.id=a.session_id WHERE a.status='queued' AND a.attempt_no=s.current_attempt_no",
-		"quarantine": "SELECT count(*) FROM quarantine"} {
+		"quarantine":   "SELECT count(*) FROM quarantine",
+		"tasks_active": "SELECT count(*) FROM tasks WHERE state IN('queued','running')", "task_oldest_seconds": "SELECT coalesce(extract(epoch FROM now()-min(created_at)),0)::bigint FROM tasks WHERE state IN('queued','running')",
+		"tasks_failed_total": "SELECT count(*) FROM tasks WHERE state='failed'", "tasks_cost_uncertain": "SELECT count(*) FROM tasks WHERE cost_uncertain", "revocations_pending": "SELECT count(*) FROM tasks WHERE operation='Revoke' AND state IN('queued','running')",
+		"account_messages_pending": "SELECT count(*) FROM account_messages WHERE state='queued'"} {
 		var n int64
 		if e := a.DB.Pool.QueryRow(r.Context(), sql).Scan(&n); e == nil {
 			fmt.Fprintf(w, "platform_%s %d\n", name, n)

@@ -105,7 +105,7 @@ func TestIntegrationCatalogIsIdempotentAndImmutable(t *testing.T) {
 		}
 	}
 	var count int
-	if e := a.DB.Pool.QueryRow(ctx, "SELECT count(*) FROM versions").Scan(&count); e != nil || count != 5 {
+	if e := a.DB.Pool.QueryRow(ctx, "SELECT count(*) FROM versions").Scan(&count); e != nil || count != 6 {
 		t.Fatalf("catalog count: %d %v", count, e)
 	}
 	catalog, _ := IntegrationCatalog()

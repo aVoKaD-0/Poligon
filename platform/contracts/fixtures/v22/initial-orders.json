@@ -1,0 +1,11 @@
+[
+  {
+    "id": "ord-1",
+    "client_id": "client-001",
+    "address": "Тестоград, Учебная 1",
+    "date": "2026-11-21",
+    "time_window": "18:00-19:00",
+    "status": "active",
+    "version": 1
+  }
+]

@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"errors"
@@ -115,96 +116,66 @@ func matchesPassword(password string, digest []byte) bool {
 	return subtle.ConstantTimeCompare(digest[1+saltSize:], actual) == 1 && valid
 }
 
-type passwordInput struct {
-	username, password, name string
-}
-
-func (a *App) passwordInput(w http.ResponseWriter, r *http.Request, register bool) (passwordInput, error) {
+func (a *App) accountBody(w http.ResponseWriter, r *http.Request, allowed, required []string) (Object, error) {
 	if a.Config.AuthMode != "password" {
-		return passwordInput{}, notFound()
+		return nil, notFound()
 	}
 	if r.Header.Get("Origin") != a.Config.Origin {
-		return passwordInput{}, fail(403, "CSRF_REJECTED", "Недопустимый Origin")
+		return nil, fail(403, "CSRF_REJECTED", "Недопустимый Origin")
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	value, err := body(w, r)
 	if err != nil {
-		return passwordInput{}, err
+		return nil, err
 	}
-	fields := []string{"username", "password"}
-	if register {
-		fields = append(fields, "name")
-	}
-	if err = requireFields(value, fields, "username", "password"); err != nil {
-		return passwordInput{}, err
-	}
-	input := passwordInput{
-		username: strings.ToLower(strings.TrimSpace(str(value, "username"))),
-		password: str(value, "password"),
-	}
-	if !usernamePattern.MatchString(input.username) {
-		return passwordInput{}, invalid("Логин: от 3 до 32 символов, латинские буквы, цифры, точка, дефис или подчёркивание")
-	}
-	length := utf8.RuneCountInString(input.password)
-	if length < 15 || length > 128 {
-		return passwordInput{}, invalid("Пароль должен содержать от 15 до 128 символов")
-	}
-	if register {
-		input.name = input.username
-		if raw, present := value["name"]; present {
-			name, ok := raw.(string)
-			name = strings.TrimSpace(name)
-			if !ok || name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) {
-				return passwordInput{}, invalid("Имя должно содержать от 1 до 80 символов без управляющих символов")
-			}
-			input.name = name
-		}
-	}
-	return input, nil
+	return value, requireFields(value, allowed, required...)
 }
 
-func (a *App) passwordRegister(w http.ResponseWriter, r *http.Request) (any, error) {
-	input, err := a.passwordInput(w, r, true)
-	if err != nil {
-		return nil, err
+func validatePassword(password string) error {
+	if length := utf8.RuneCountInString(password); length < 15 || length > 128 {
+		return invalid("Пароль должен содержать от 15 до 128 символов")
 	}
-	if retry := a.passwordGate.enter(a.authClient(r), true, time.Now()); retry > 0 {
-		return nil, authRateLimit(w, retry)
-	}
-	defer a.passwordGate.leave()
-	digest := newPasswordDigest(input.password)
+	return nil
+}
 
-	ctx := r.Context()
-	tx, err := a.DB.Pool.Begin(ctx)
-	if err != nil {
-		return nil, err
+func accountNickname(value Object) (string, error) {
+	nick := strings.TrimSpace(str(value, "nickname"))
+	if nick == "" || utf8.RuneCountInString(nick) > 80 || strings.ContainsFunc(nick, unicode.IsControl) {
+		return "", invalid("Ник должен содержать от 1 до 80 символов без управляющих символов")
 	}
-	defer tx.Rollback(ctx)
-	var id string
-	err = tx.QueryRow(ctx, "INSERT INTO users (id,issuer,subject,name,password_digest) VALUES ($1,$2,$3,$4,$5) "+
-		"ON CONFLICT (issuer,subject) DO NOTHING RETURNING id::text",
-		ID(), passwordIssuer, input.username, input.name, digest).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, fail(409, "USERNAME_UNAVAILABLE", "Логин уже занят")
-	}
-	if err != nil {
-		return nil, err
-	}
-	session, csrf, err := insertSession(ctx, tx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-	a.writeSessionCookies(w, session, csrf)
-	writeJSON(w, http.StatusCreated, Object{"id": id, "name": input.name})
-	return nil, nil
+	return nick, nil
+}
+
+func invalidCredentials() error {
+	return fail(401, "INVALID_CREDENTIALS", "Неверные данные для входа")
 }
 
 func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) (any, error) {
-	input, err := a.passwordInput(w, r, false)
+	value, err := a.accountBody(w, r, []string{"email", "phone", "username", "password"}, []string{"password"})
 	if err != nil {
+		return nil, err
+	}
+	fields := "SELECT id::text,name,password_digest,auth_revision,totp_enabled_at IS NOT NULL FROM users WHERE issuer=$1 AND "
+	var key, query string
+	if _, legacy := value["username"]; legacy {
+		if value["email"] != nil || value["phone"] != nil {
+			return nil, invalid("Укажите только один идентификатор")
+		}
+		// The old login works until the account gets its first verified contact.
+		key = strings.ToLower(strings.TrimSpace(str(value, "username")))
+		if !usernamePattern.MatchString(key) {
+			return nil, invalid("Некорректный прежний логин")
+		}
+		query = fields + "subject=$2 AND email IS NULL AND phone IS NULL"
+	} else {
+		c, err := accountContact(value)
+		if err != nil {
+			return nil, err
+		}
+		key, query = c.value, fields+c.column+"=$2"
+	}
+	password := str(value, "password")
+	if err = validatePassword(password); err != nil {
 		return nil, err
 	}
 	if retry := a.passwordGate.enter(a.authClient(r), false, time.Now()); retry > 0 {
@@ -214,19 +185,51 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) (any, error)
 
 	ctx := r.Context()
 	var id, name string
+	var revision int64
 	var digest []byte
-	err = a.DB.Pool.QueryRow(ctx, "SELECT id::text,name,password_digest FROM users WHERE issuer=$1 AND subject=$2",
-		passwordIssuer, input.username).Scan(&id, &name, &digest)
+	var factor bool
+	err = a.DB.Pool.QueryRow(ctx, query, passwordIssuer, key).Scan(&id, &name, &digest, &revision, &factor)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	if !matchesPassword(input.password, digest) {
-		return nil, fail(401, "INVALID_CREDENTIALS", "Неверный логин или пароль")
+	if !matchesPassword(password, digest) {
+		return nil, invalidCredentials()
 	}
-	if err := a.newSession(ctx, w, id); err != nil {
+
+	var session, csrf string
+	var challenge Object
+	err = a.DB.Tx(ctx, func(tx pgx.Tx) error {
+		if err := lockAccount(ctx, tx, id, revision); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT totp_enabled_at IS NOT NULL FROM users WHERE id=$1", id).Scan(&factor); err != nil {
+			return err
+		}
+		if factor {
+			challenge, err = startSecondFactor(ctx, tx, id, revision)
+			return err
+		}
+		session, csrf, err = insertSession(ctx, tx, id, sessionInfo{device: deviceName(r)})
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
+	if challenge != nil {
+		writeJSON(w, http.StatusAccepted, challenge)
+		return nil, nil
+	}
+	a.writeSessionCookies(w, session, csrf)
 	return Object{"id": id, "name": name}, nil
+}
+
+func lockAccount(ctx context.Context, tx pgx.Tx, user string, revision int64) error {
+	var active bool
+	err := tx.QueryRow(ctx, "SELECT true FROM users WHERE id=$1 AND issuer=$2 AND auth_revision=$3 FOR UPDATE", user, passwordIssuer, revision).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return invalidCredentials()
+	}
+	return err
 }
 
 func authRateLimit(w http.ResponseWriter, retry int) error {

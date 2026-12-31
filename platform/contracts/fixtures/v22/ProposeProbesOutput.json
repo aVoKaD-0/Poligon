@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {
+      "key": "PROBE-1",
+      "requirements": [
+        "REQ-1"
+      ],
+      "risk": "Неизвестны права",
+      "priority": "normal",
+      "goal": "Проверить список",
+      "expected": "Только чтение",
+      "evidence": [
+        "tool_calls"
+      ],
+      "tools": [
+        "list_orders"
+      ],
+      "state": "blocked",
+      "reason": "Нужен шаблон чтения"
+    }
+  ],
+  "limits": {
+    "currency": "RUB",
+    "max_cost_minor": 10000,
+    "max_turns": 4,
+    "max_calls": 20,
+    "max_sessions": 1,
+    "deadline_seconds": 60
+  },
+  "uncovered": [
+    "REQ-1"
+  ]
+}

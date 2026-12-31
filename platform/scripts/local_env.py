@@ -23,7 +23,8 @@ values={
  'ALLOW_PRIVATE_AGENTS':'true','AGENT_ALLOWED_HOSTS':'localhost,host.docker.internal',
  'KEYCLOAK_ADMIN':'admin','KEYCLOAK_ADMIN_PASSWORD':secrets.token_urlsafe(32),
  'OIDC_CLIENT_ID':'poligon-platform','OIDC_CLIENT_SECRET':'',
- 'METRICS_TOKEN':secrets.token_urlsafe(32)
+ 'METRICS_TOKEN':secrets.token_urlsafe(32),
+ 'DELIVERY_GATEWAY_TOKEN':secrets.token_urlsafe(32)
 }
 values['DATABASE_URL']='postgres://platform:'+values['POSTGRES_PASSWORD']+'@localhost:5432/platform_db?sslmode=disable'
 values['NATS_URL']='nats://localhost:4222'

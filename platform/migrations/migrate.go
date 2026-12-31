@@ -11,7 +11,7 @@ import (
 //go:embed *.sql
 var files embed.FS
 
-var steps = [...]string{"001_initial.sql", "002_password_accounts.sql"}
+var steps = [...]string{"001_initial.sql", "002_password_accounts.sql", "003_email_accounts.sql", "004_accounts_v2.sql", "005_tester.sql", "006_delivery.sql"}
 
 const Version = len(steps)
 

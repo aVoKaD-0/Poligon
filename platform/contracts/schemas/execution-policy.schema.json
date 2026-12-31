@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "plan_id",
+    "revision",
+    "approval_id",
+    "purpose",
+    "allowed_tools",
+    "deadline",
+    "cost_ceiling_minor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "approval_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "probe",
+        "test"
+      ]
+    },
+    "allowed_tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "maxItems": 100
+    },
+    "deadline": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cost_ceiling_minor": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует."
+    }
+  }
+}

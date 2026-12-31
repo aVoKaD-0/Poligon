@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,12 +28,15 @@ func TestPasswordAccountsConcurrentSessions(t *testing.T) {
 
 	legacy := &App{DB: db, Config: Config{Env: "local", Origin: "http://platform.test"}}
 	legacyClient := &fixture{http: legacy.Handler()}
-	legacyLogin := legacyClient.request("GET", "/api/v1/auth/login", nil, nil)
-	if legacyLogin.Code != 302 {
-		t.Fatalf("legacy login: %d", legacyLogin.Code)
+	before, session := ID(), "legacy-session"
+	legacyClient.csrf = "legacy-csrf"
+	legacyClient.cookies = []*http.Cookie{{Name: "poligon_session", Value: session}, {Name: "poligon_csrf", Value: legacyClient.csrf}}
+	if _, err = db.Pool.Exec(ctx, "INSERT INTO users(id,issuer,subject,name) VALUES($1,'local','developer','Developer')", before); err != nil {
+		t.Fatal(err)
 	}
-	legacyClient.cookies = legacyLogin.Result().Cookies()
-	before := requireStatus(t, legacyClient.request("GET", "/api/v1/me", nil, nil), 200)
+	if _, err = db.Pool.Exec(ctx, "INSERT INTO web_sessions(token_hash,user_id,csrf_hash,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')", hash([]byte(session)), before, hash([]byte(legacyClient.csrf))); err != nil {
+		t.Fatal(err)
+	}
 
 	for range 2 {
 		if err = migrations.Apply(ctx, db.Pool); err != nil {
@@ -40,11 +44,16 @@ func TestPasswordAccountsConcurrentSessions(t *testing.T) {
 		}
 	}
 	after := requireStatus(t, legacyClient.request("GET", "/api/v1/me", nil, nil), 200)
-	if after["id"] != before["id"] {
+	if after["id"] != before {
 		t.Fatal("migration did not preserve the old account")
 	}
 
-	app := &App{DB: db, Config: Config{Env: "local", AuthMode: "password"}}
+	mail := make(map[string]string)
+	app := &App{DB: db, Config: Config{Env: "local", AuthMode: "password", MasterKey: make([]byte, 32)},
+		sendAccountEmail: func(_ context.Context, address, _, body string) error {
+			mail[address] = strings.Fields(body)[2]
+			return nil
+		}}
 	server := httptest.NewUnstartedServer(app.Handler())
 	app.Config.Origin = "https://" + server.Listener.Addr().String()
 	server.StartTLS()
@@ -81,7 +90,7 @@ func TestPasswordAccountsConcurrentSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer resp.Body.Close()
-		if method == "POST" && (path == "/api/v1/auth/register" || path == "/api/v1/auth/login") &&
+		if method == "POST" && (path == "/api/v1/auth/register/verify" || path == "/api/v1/auth/login") &&
 			(resp.StatusCode == 200 || resp.StatusCode == 201) {
 			cookies := resp.Cookies()
 			if len(cookies) != 2 {
@@ -105,20 +114,27 @@ func TestPasswordAccountsConcurrentSessions(t *testing.T) {
 	const login = "/api/v1/auth/login"
 	const me = "/api/v1/me"
 	alice, anotherDevice, bob := browser(), browser(), browser()
-	alicePassword := Object{"username": "ALICE", "password": "alice testing passphrase"}
-	bobPassword := Object{"username": "bob", "password": "bob testing passphrase"}
+	alicePassword := Object{"email": "alice@example.test", "password": "alice testing passphrase"}
+	bobPassword := Object{"email": "bob@example.test", "password": "bob testing passphrase"}
 	request(t, alice, "POST", register, alicePassword, map[string]string{"Origin": "https://other.invalid"}, 403)
-	request(t, alice, "POST", register, Object{"username": "alice", "password": "short"}, nil, 422)
-	aliceAccount := request(t, alice, "POST", register, Object{
-		"username": "Alice", "password": alicePassword["password"], "name": "Алиса",
-	}, nil, 201)
-	bobAccount := request(t, bob, "POST", register, bobPassword, nil, 201)
+	request(t, alice, "POST", register, Object{"email": "alice@example.test", "password": "short", "nickname": "Alice"}, nil, 422)
+	registerAccount := func(client *http.Client, email, password, nickname string) Object {
+		t.Helper()
+		pending := request(t, client, "POST", register, Object{"email": email, "password": password, "nickname": nickname}, nil, 202)
+		request(t, client, "GET", me, nil, nil, 401)
+		proof := Object{"challenge_id": pending["challenge_id"], "code": mail[strings.ToLower(email)]}
+		result := request(t, client, "POST", register+"/verify", proof, nil, 201)
+		request(t, browser(), "POST", register+"/verify", proof, nil, 422)
+		return result
+	}
+	aliceAccount := registerAccount(alice, "Alice@Example.Test", str(alicePassword, "password"), "Алиса")
+	bobAccount := registerAccount(bob, "bob@example.test", str(bobPassword, "password"), "Bob")
 	if aliceAccount["id"] == bobAccount["id"] || aliceAccount["name"] != "Алиса" {
 		t.Fatal("accounts must have distinct IDs and retain their names")
 	}
-	request(t, browser(), "POST", register, alicePassword, nil, 409)
-	request(t, browser(), "POST", login, Object{"username": "missing", "password": alicePassword["password"]}, nil, 401)
-	request(t, browser(), "POST", login, Object{"username": "alice", "password": bobPassword["password"]}, nil, 401)
+	request(t, browser(), "POST", register, Object{"email": alicePassword["email"], "password": alicePassword["password"], "nickname": "Alice"}, nil, 429)
+	request(t, browser(), "POST", login, Object{"email": "missing@example.test", "password": alicePassword["password"]}, nil, 401)
+	request(t, browser(), "POST", login, Object{"email": alicePassword["email"], "password": bobPassword["password"]}, nil, 401)
 	if got := request(t, anotherDevice, "POST", login, alicePassword, nil, 200); got["id"] != aliceAccount["id"] {
 		t.Fatal("a second device must use the existing account")
 	}

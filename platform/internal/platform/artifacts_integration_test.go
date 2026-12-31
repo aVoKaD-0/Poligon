@@ -90,13 +90,16 @@ func fakeS3(t *testing.T) *ArtifactStore {
 }
 func claimFixture(t *testing.T, f *fixture) (context.Context, *Control, *pb.LeaseRequest) {
 	t.Helper()
-	run := f.start(t)
+	return claimRun(t, f, str(f.start(t), "run_id"))
+}
+func claimRun(t *testing.T, f *fixture, run string) (context.Context, *Control, *pb.LeaseRequest) {
+	t.Helper()
 	ctx := context.WithValue(context.Background(), ctxKey("service"), "runner")
 	var sid, dispatch string
-	if e := f.a.DB.Pool.QueryRow(ctx, "SELECT s.id::text,a.dispatch_id::text FROM sessions s JOIN execution_attempts a ON a.session_id=s.id WHERE s.run_id=$1", str(run, "run_id")).Scan(&sid, &dispatch); e != nil {
+	if e := f.a.DB.Pool.QueryRow(ctx, "SELECT s.id::text,a.dispatch_id::text FROM sessions s JOIN execution_attempts a ON a.session_id=s.id WHERE s.run_id=$1 AND s.status='queued' ORDER BY s.id LIMIT 1", run).Scan(&sid, &dispatch); e != nil {
 		t.Fatal(e)
 	}
-	r := &pb.LeaseRequest{Context: &pb.ExecutionContext{ProjectId: f.p, RunId: str(run, "run_id"), SessionId: sid, AttemptNo: 1}, WorkerId: ID(), DispatchId: dispatch}
+	r := &pb.LeaseRequest{Context: &pb.ExecutionContext{ProjectId: f.p, RunId: run, SessionId: sid, AttemptNo: 1}, WorkerId: ID(), DispatchId: dispatch}
 	c := &Control{App: f.a}
 	lease, e := c.ClaimExecution(ctx, r)
 	if e != nil || !lease.Accepted {
@@ -162,7 +165,18 @@ func refObject(ref *pb.ArtifactRef) Object {
 func TestExecutedAssessmentAndImmutableEvidence(t *testing.T) {
 	f := newFixture(t)
 	f.a.Store = fakeS3(t)
-	ctx, c, lease := claimFixture(t, f)
+	run := str(f.start(t), "run_id")
+	f.finishSession(t, run, "fail", Object{"input_tokens": 0, "output_tokens": 0, "audio_ms": 0})
+	view, e := getRun(context.Background(), f.a.DB.Pool, f.p, run)
+	if e != nil || str(view, "status") != "completed" || str(view, "verdict") != "fail" {
+		t.Fatal("agent defect must be completed/fail", view, e)
+	}
+}
+
+// finishSession plays Runner, Environment and Intelligence for one queued session.
+func (f *fixture) finishSession(t *testing.T, run, verdict string, usage Object) string {
+	t.Helper()
+	ctx, c, lease := claimRun(t, f, run)
 	ec := lease.Context
 	contextBody := contextMap(ec)
 	contextBody["schema_version"] = 1
@@ -190,11 +204,11 @@ func TestExecutedAssessmentAndImmutableEvidence(t *testing.T) {
 		manifest[k] = v
 	}
 	manifest["versions"] = obj(plan)["versions"]
-	manifest["seed"] = 42
+	manifest["seed"] = obj(plan)["seed"]
 	manifest["execution_status"] = "executed"
 	manifest["termination_reason"] = "completed"
 	manifest["audio_refs"] = []any{}
-	manifest["usage"] = Object{"input_tokens": 0, "output_tokens": 0, "audio_ms": 0}
+	manifest["usage"] = usage
 	manifest["timestamps"] = Object{"started_at": "2026-10-29T10:00:00Z", "finished_at": "2026-10-29T10:01:00Z"}
 	manifestRef := uploadArtifact(t, c, ctx, lease, "execution_manifest", encode(manifest))
 	event := Envelope{SchemaVersion: 1, MessageID: ID(), ProducerEventID: ID(), Type: "session.executed.v1", Producer: "runner", OccurredAt: utc(), ProjectID: ec.ProjectId, RunID: ec.RunId, SessionID: ec.SessionId, AttemptNo: 1, Payload: Object{"session_seq": 5, "manifest_ref": refObject(manifestRef), "manifest_sha256": manifestRef.Sha256}}
@@ -217,21 +231,18 @@ func TestExecutedAssessmentAndImmutableEvidence(t *testing.T) {
 	er.LeaseId = el.LeaseId
 	assessment := obj(encode(contextBody))
 	assessment["evaluation_id"] = eval
-	assessment["evaluator_version_id"] = "a0000000-0000-4000-8000-000000000003"
+	assessment["evaluator_version_id"] = sub(obj(plan), "versions")["evaluator_version_id"]
 	assessment["simulation_validity"] = "valid"
 	assessment["manifest_sha256"] = manifestRef.Sha256
 	assessment["scores"] = []any{}
 	assessment["completeness"] = Object{"conversation": true, "tools": true, "environment": true, "audio": nil}
 	assessment["usage"] = Object{"provider_cost_status": "unknown"}
-	assessment["verdict"] = "fail"
-	assessment["assertions"] = []any{Object{"assertion_id": "one-booking", "rule_id": "booking.count.v1", "required": true, "status": "fail", "reason": "Two bookings", "evidence": []any{Object{"artifact_id": sub(refs, "environment_snapshot_ref")["artifact_id"], "json_pointer": "/bookings/1"}}}}
+	assessment["verdict"] = verdict
+	assessment["assertions"] = []any{Object{"assertion_id": "one-booking", "rule_id": "booking.count.v1", "required": true, "status": verdict, "reason": "Bookings counted", "evidence": []any{Object{"artifact_id": sub(refs, "environment_snapshot_ref")["artifact_id"], "json_pointer": "/bookings/1"}}}}
 	assessmentRef := uploadArtifact(t, c, intel, er, "assessment", encode(assessment))
-	ev := Envelope{SchemaVersion: 1, MessageID: ID(), ProducerEventID: ID(), Type: "evaluation.completed.v1", Producer: "intelligence", OccurredAt: utc(), ProjectID: ec.ProjectId, RunID: ec.RunId, SessionID: ec.SessionId, AttemptNo: 1, Payload: Object{"evaluation_id": eval, "verdict": "fail", "assessment_ref": refObject(assessmentRef), "assessment_sha256": assessmentRef.Sha256}}
+	ev := Envelope{SchemaVersion: 1, MessageID: ID(), ProducerEventID: ID(), Type: "evaluation.completed.v1", Producer: "intelligence", OccurredAt: utc(), ProjectID: ec.ProjectId, RunID: ec.RunId, SessionID: ec.SessionId, AttemptNo: 1, Payload: Object{"evaluation_id": eval, "verdict": verdict, "assessment_ref": refObject(assessmentRef), "assessment_sha256": assessmentRef.Sha256}}
 	if e = f.a.ApplyEvent(intel, "poligon.evt.evaluation.completed.v1", encode(ev)); e != nil {
 		t.Fatal(e)
 	}
-	view, e := getRun(ctx, f.a.DB.Pool, f.p, ec.RunId)
-	if e != nil || str(view, "status") != "completed" || str(view, "verdict") != "fail" {
-		t.Fatal("agent defect must be completed/fail", view, e)
-	}
+	return ec.SessionId
 }

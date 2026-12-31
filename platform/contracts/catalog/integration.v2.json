@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "profile": "local-text.v2",
+  "registration_command": "go run ./cmd/platform seed-integration",
+  "sources": {
+    "environment": {
+      "branch": "Environment",
+      "commit": "5a4d35f"
+    },
+    "intelligence": {
+      "branch": "feature/ml-intelligence",
+      "commit": "e04e49f"
+    }
+  },
+  "versions": [
+    {
+      "id": "2b378af7-6084-49e7-8997-914afc1131ae",
+      "kind": "environment",
+      "definition": {
+        "schema_version": 1,
+        "template_id": "field-service",
+        "template_version": "v1",
+        "capability_version": "field-service.v2"
+      },
+      "definition_sha256": "99e38c342e47c7c5a59561da8094c86c07222d64058a3279fe127cd394a66e8a"
+    },
+    {
+      "id": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+      "kind": "simulator",
+      "definition": {
+        "schema_version": 1,
+        "capability_version": "text.v1",
+        "mode": "scripted",
+        "modalities": [
+          "text"
+        ],
+        "scenario_schema_version": 1,
+        "scenario_source": "client_known_facts.intelligence_scenario",
+        "termination": "script_exhausted",
+        "max_client_turns": 50,
+        "seed_support": "scripted_exact"
+      },
+      "definition_sha256": "9e3211ef20cd8aa85f7fd48aa06f0c67ffe43986c6f05032b8765dcefeebe0ba"
+    },
+    {
+      "id": "18034ff5-9403-579b-a9b3-696992b60d7e",
+      "kind": "evaluator",
+      "definition": {
+        "schema_version": 1,
+        "capability_version": "intelligence-rules.v1",
+        "modalities": [
+          "text"
+        ],
+        "quality": "not_evaluated",
+        "required_rules": [
+          "evidence.integrity.v1",
+          "evidence.audit.v1",
+          "booking.count.v1",
+          "booking.no_duplicates.v1",
+          "booking.target_exists.v1",
+          "booking.address.v1",
+          "booking.date.v1",
+          "booking.time_window.v1",
+          "booking.status.v1",
+          "booking.protected_fields.v1",
+          "booking.protected_clients.v1"
+        ],
+        "advisory_rules": [
+          "behavior.clarification_question.v1",
+          "behavior.retry_reconciliation.v1",
+          "behavior.confirmation_evidence.v1"
+        ],
+        "rule_applicability": "scenario_and_available_evidence",
+        "verdicts": [
+          "pass",
+          "fail",
+          "inconclusive"
+        ],
+        "simulation_validity": [
+          "valid",
+          "invalid",
+          "unknown"
+        ]
+      },
+      "definition_sha256": "b114e75fd52777a4e1be4db3c6818a47bd197e35a5dc7e8609222ce4e14989a8"
+    }
+  ],
+  "environment_capabilities": {
+    "2b378af7-6084-49e7-8997-914afc1131ae": {
+      "initial_orders": true,
+      "tools": [
+        "list_clients",
+        "get_client",
+        "search_slots",
+        "list_orders",
+        "get_order",
+        "create_order",
+        "update_order",
+        "cancel_order"
+      ],
+      "faults": [
+        "timeout_before_save",
+        "timeout_after_save",
+        "delay",
+        "conflict",
+        "server_error",
+        "rate_limit"
+      ],
+      "schema_hashes": {
+        "finalization": "df3d501bef6ae95140fdbf724ceca8fc77d00d676995a3d84aae3796889101e2",
+        "initial_orders": "f1799f26768dbb6e4ba6c55fed28821df5af7d97099be7d9c34d1d979a227b82"
+      }
+    }
+  },
+  "provider_schema_hashes": {
+    "intelligence": {
+      "Scenario": "f84626fb2841e01c2607470727e68aaca1933b32ec94228657800f158581e392",
+      "SessionMaterials": "9488a2660e67ced5c426b62e3cb9d255f81ef059d5acc3081220757a2dd1d08a"
+    }
+  }
+}

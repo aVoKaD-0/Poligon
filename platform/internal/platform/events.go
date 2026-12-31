@@ -188,11 +188,17 @@ func (a *App) ApplyEvent(ctx context.Context, subject string, b []byte) error {
 				}
 				_, e = tx.Exec(ctx, "UPDATE sessions SET completeness=$2 WHERE id=$1", v.SessionID, encode(Object{"status": "complete", "manifest_ref": v.Payload["manifest_ref"]}))
 			case "session.failed.v1":
+				if e = keepEvidence(ctx, tx, v); e != nil {
+					return e
+				}
 				retry, _ := v.Payload["retryable"].(bool)
 				e = a.failExecution(ctx, tx, s, str(v.Payload, "error_code"), retry, cancelled)
 			case "session.cancelled.v1":
 				if !cancelled {
 					return invalid("Unexpected cancellation")
+				}
+				if e = keepEvidence(ctx, tx, v); e != nil {
+					return e
 				}
 				_, e = tx.Exec(ctx, "UPDATE execution_attempts SET status='cancelled',lease_expiry=NULL WHERE session_id=$1 AND attempt_no=$2", v.SessionID, v.AttemptNo)
 				if e != nil {
@@ -276,6 +282,30 @@ func (a *App) ApplyEvent(ctx context.Context, subject string, b []byte) error {
 		return aggregate(ctx, tx, v.RunID)
 	})
 }
+
+// keepEvidence stores references of an unfinished attempt. An unregistered reference is
+// dropped, because it must not block recording the failure itself.
+func keepEvidence(ctx context.Context, tx pgx.Tx, v Envelope) error {
+	kept := []Object{}
+	refs := objects(v.Payload["evidence_refs"])
+	for _, ref := range refs {
+		var ok bool
+		if !validID(str(ref, "artifact_id")) {
+			continue
+		}
+		if e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM artifact_index WHERE id=$1 AND session_id=$2 AND attempt_no=$3 AND sha256=$4 AND kind=$5 AND NOT delete_pending)", str(ref, "artifact_id"), v.SessionID, v.AttemptNo, str(ref, "sha256"), str(ref, "kind")).Scan(&ok); e != nil {
+			return e
+		}
+		if ok {
+			kept = append(kept, ref)
+		}
+	}
+	if len(kept) < len(refs) {
+		slog.Warn("unregistered evidence references ignored", "session_id", v.SessionID, "ignored", len(refs)-len(kept))
+	}
+	_, e := tx.Exec(ctx, "UPDATE execution_attempts SET evidence_refs=$3 WHERE session_id=$1 AND attempt_no=$2", v.SessionID, v.AttemptNo, encode(kept))
+	return e
+}
 func retryableInfra(code string) bool {
 	switch code {
 	case "LEASE_EXPIRED", "INFRASTRUCTURE_ERROR", "TRANSPORT_ERROR", "ARTIFACT_UPLOAD_FAILED", "DEPENDENCY_UNAVAILABLE":
@@ -342,7 +372,7 @@ func (a *App) Supervise(ctx context.Context) error {
 		if e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, "DELETE FROM web_sessions WHERE expires_at<now(); DELETE FROM login_states WHERE expires_at<now(); DELETE FROM http_idempotency WHERE expires_at<now(); DELETE FROM run_events WHERE created_at<now()-interval '30 days' AND run_id IN(SELECT id FROM runs WHERE status IN('completed','failed','cancelled'))")
+		_, e = tx.Exec(ctx, "DELETE FROM web_sessions WHERE expires_at<now(); DELETE FROM login_states WHERE expires_at<now(); UPDATE account_email_challenges SET password_digest=NULL,nickname=NULL WHERE expires_at<now() AND password_digest IS NOT NULL; DELETE FROM account_email_challenges WHERE window_start<now()-interval '2 hours' AND expires_at<now(); DELETE FROM http_idempotency WHERE expires_at<now(); DELETE FROM run_events WHERE created_at<now()-interval '30 days' AND run_id IN(SELECT id FROM runs WHERE status IN('completed','failed','cancelled'))")
 		if e != nil {
 			return e
 		}

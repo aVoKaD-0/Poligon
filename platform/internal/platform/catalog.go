@@ -4,11 +4,12 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-const projectJSON = "to_jsonb(p) || jsonb_build_object('revision',p.revision::text)"
+const projectJSON = "to_jsonb(p) - 'external_model_allowed' - 'tester_monthly_budget_minor' || jsonb_build_object('revision',p.revision::text)"
 const resourceJSON = "to_jsonb(t) || jsonb_build_object('revision',t.revision::text)"
 const versionJSON = "to_jsonb(v) || jsonb_build_object('revision',v.revision::text)"
 
@@ -16,6 +17,38 @@ func title(o Object, k string) error {
 	s := str(o, k)
 	if len(strings.TrimSpace(s)) < 1 || len(s) > 200 {
 		return invalid(k + ": ожидается 1–200 символов")
+	}
+	return nil
+}
+
+// Optional settings keep their stored value when a client of the first version omits them.
+func projectInput(o Object) error {
+	if e := requireFields(o, []string{"name", "description", "timezone", "archived"}, "name"); e != nil {
+		return e
+	}
+	if e := title(o, "name"); e != nil {
+		return e
+	}
+	if e := validateComponent("ProjectInput", o); e != nil {
+		return e
+	}
+	if len(str(o, "description")) > 8000 {
+		return invalidAt("/description", "LENGTH", "Описание длиннее 8000 байт")
+	}
+	if zone, ok := o["timezone"]; ok {
+		if _, e := time.LoadLocation(zone.(string)); e != nil {
+			return invalidAt("/timezone", "TIMEZONE", "Неизвестный часовой пояс IANA")
+		}
+	}
+	return nil
+}
+func projectActive(ctx context.Context, q Queryer, project string) error {
+	var archived bool
+	if e := q.QueryRow(ctx, "SELECT archived FROM projects WHERE id=$1", project).Scan(&archived); e != nil {
+		return e
+	}
+	if archived {
+		return fail(409, "PROJECT_ARCHIVED", "Проект в архиве. Верните его в работу, чтобы запускать новые задания")
 	}
 	return nil
 }
@@ -33,15 +66,19 @@ func (a *App) projects(w http.ResponseWriter, r *http.Request) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	if e = requireFields(o, []string{"name"}, "name"); e != nil {
-		return nil, e
-	}
-	if e = title(o, "name"); e != nil {
+	if e = projectInput(o); e != nil {
 		return nil, e
 	}
 	id := ID()
 	e = a.DB.Tx(ctx, func(tx pgx.Tx) error {
-		if _, e := tx.Exec(ctx, "INSERT INTO projects(id,name) VALUES($1,$2)", id, str(o, "name")); e != nil {
+		var active bool
+		if e := tx.QueryRow(ctx, "SELECT true FROM users WHERE id=$1 FOR SHARE", actor(ctx).ID).Scan(&active); e != nil {
+			if e == pgx.ErrNoRows {
+				return fail(401, "UNAUTHENTICATED", "Требуется вход")
+			}
+			return e
+		}
+		if _, e := tx.Exec(ctx, "INSERT INTO projects(id,name,description,timezone,archived) VALUES($1,$2,coalesce($3,''),coalesce($4,'Europe/Moscow'),coalesce($5,false))", id, str(o, "name"), o["description"], o["timezone"], o["archived"]); e != nil {
 			return e
 		}
 		if _, e := tx.Exec(ctx, "INSERT INTO project_members(project_id,user_id,role) VALUES($1,$2,'owner')", id, actor(ctx).ID); e != nil {
@@ -77,10 +114,7 @@ func (a *App) project(w http.ResponseWriter, r *http.Request) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		if e = requireFields(o, []string{"name"}, "name"); e != nil {
-			return nil, e
-		}
-		if e = title(o, "name"); e != nil {
+		if e = projectInput(o); e != nil {
 			return nil, e
 		}
 		e = a.DB.Tx(ctx, func(tx pgx.Tx) error {
@@ -91,7 +125,7 @@ func (a *App) project(w http.ResponseWriter, r *http.Request) (any, error) {
 			if e = checkETag(r, revision(v)); e != nil {
 				return e
 			}
-			_, e = tx.Exec(ctx, "UPDATE projects SET name=$2,revision=revision+1 WHERE id=$1", p, str(o, "name"))
+			_, e = tx.Exec(ctx, "UPDATE projects SET name=$2,description=coalesce($3,description),timezone=coalesce($4,timezone),archived=coalesce($5,archived),revision=revision+1 WHERE id=$1", p, str(o, "name"), o["description"], o["timezone"], o["archived"])
 			if e != nil {
 				return e
 			}
@@ -153,11 +187,24 @@ func (a *App) members(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	e = a.DB.Tx(ctx, func(tx pgx.Tx) error {
 		var exists bool
-		if e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM users WHERE id=$1)", u).Scan(&exists); e != nil {
+		if e := tx.QueryRow(ctx, "SELECT true FROM users WHERE id=$1 FOR SHARE", u).Scan(&exists); e != nil {
+			if e == pgx.ErrNoRows {
+				return notFound()
+			}
 			return e
 		}
-		if !exists {
-			return notFound()
+		if _, e := tx.Exec(ctx, "SELECT id FROM projects WHERE id=$1 FOR UPDATE", p); e != nil {
+			return e
+		}
+		var callerRole string
+		if e := tx.QueryRow(ctx, "SELECT role FROM project_members WHERE project_id=$1 AND user_id=$2", p, actor(ctx).ID).Scan(&callerRole); e != nil {
+			if e == pgx.ErrNoRows {
+				return notFound()
+			}
+			return e
+		}
+		if callerRole != "owner" {
+			return fail(403, "FORBIDDEN", "Недостаточная роль")
 		}
 		var old string
 		_ = tx.QueryRow(ctx, "SELECT role FROM project_members WHERE project_id=$1 AND user_id=$2", p, u).Scan(&old)
@@ -420,6 +467,13 @@ func (a *App) versions(w http.ResponseWriter, r *http.Request) (any, error) {
 			}
 			if archived {
 				return conflict("Ресурс архивирован")
+			}
+			var managed bool
+			if e := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM plan_bindings WHERE resource_id=$1)", parent).Scan(&managed); e != nil {
+				return e
+			}
+			if managed {
+				return fail(409, "PLAN_MANAGED", "Сценарий принадлежит плану проверки. Измените план или создайте отдельный сценарий")
 			}
 			_, e := tx.Exec(ctx, "INSERT INTO versions(id,project_id,parent_id,kind,version_number,status,definition) SELECT $1,$2,$3,$4,coalesce(max(version_number),0)+1,'draft',$5 FROM versions WHERE parent_id=$3", id, p, parent, k, encode(d))
 			if e != nil {

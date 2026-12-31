@@ -194,6 +194,13 @@ func (a *App) replay(ctx context.Context, r *http.Request, o Object) (Object, er
 	return result, e
 }
 func (a *App) prepareRun(ctx context.Context, p string, o Object) ([]Object, error) {
+	plans, e := a.buildPlans(ctx, p, o)
+	if e != nil {
+		return nil, e
+	}
+	return plans, refuseManaged(ctx, a.DB.Pool, stringsOf(o["scenario_version_ids"]))
+}
+func (a *App) buildPlans(ctx context.Context, p string, o Object) ([]Object, error) {
 	if e := requireFields(o, []string{"agent_version_id", "scenario_version_ids", "evaluator_version_id", "repeats", "seed", "concurrency"}, "agent_version_id", "scenario_version_ids", "evaluator_version_id", "repeats", "seed", "concurrency"); e != nil {
 		return nil, e
 	}
@@ -273,6 +280,9 @@ func stringNumber(v any) string {
 }
 func (a *App) createRun(ctx context.Context, tx pgx.Tx, r *http.Request, o Object, plans []Object) (Object, error) {
 	p := r.PathValue("project_id")
+	if e := projectActive(ctx, tx, p); e != nil {
+		return nil, e
+	}
 	var quota int
 	if e := tx.QueryRow(ctx, "SELECT concurrency FROM projects WHERE id=$1", p).Scan(&quota); e != nil {
 		return nil, e

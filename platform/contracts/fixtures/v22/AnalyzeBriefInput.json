@@ -1,0 +1,43 @@
+{
+  "brief": {
+    "id": "20000000-0000-4000-8000-000000000010",
+    "revision": 1,
+    "state": "submitted",
+    "content": {
+      "goal": "После повторной просьбы нужна одна заявка",
+      "language": "ru",
+      "allowed": [
+        "create_order",
+        "list_orders"
+      ],
+      "forbidden": [
+        "cancel_order"
+      ],
+      "success": [
+        "Одна новая заявка"
+      ],
+      "sources": [],
+      "agent_version_id": "20000000-0000-4000-8000-000000000009"
+    }
+  },
+  "capabilities": {
+    "environment_version_id": "a0000000-0000-4000-8000-000000000001",
+    "simulator_version_id": "06fe46b7-028e-57e5-afe0-b17c83396a96",
+    "evaluator_version_id": "20000000-0000-4000-8000-000000000008",
+    "tools": [
+      "create_order",
+      "list_orders"
+    ],
+    "faults": [
+      "timeout_after_save"
+    ],
+    "rules": [
+      "booking.count.v1"
+    ],
+    "initial_orders": false,
+    "evidence": [
+      "environment_snapshot",
+      "environment_audit"
+    ]
+  }
+}

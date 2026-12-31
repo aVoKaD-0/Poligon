@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "session_id": "test-01",
+  "action": "exchange",
+  "reply": {
+    "messages": [],
+    "tool_calls": [
+      {
+        "id": "c1",
+        "name": "list_orders",
+        "arguments": {}
+      }
+    ]
+  }
+}

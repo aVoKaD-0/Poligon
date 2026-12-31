@@ -33,11 +33,21 @@ func NewArtifactStore(c Config) (*ArtifactStore, error) {
 	if e != nil {
 		return nil, e
 	}
-	signer, e := minio.New(c.S3PublicEndpoint, opts)
+	// A fixed region lets the signer work without contacting the public address.
+	signer, e := minio.New(c.S3PublicEndpoint, &minio.Options{Creds: opts.Creds, Secure: c.S3PublicTLS, Region: env("S3_REGION", "us-east-1")})
 	if e != nil {
 		return nil, e
 	}
 	return &ArtifactStore{client, signer, c.S3Bucket}, nil
+}
+
+// Prepare creates the bucket of a new installation and leaves an existing one as it is.
+func (s *ArtifactStore) Prepare(ctx context.Context) error {
+	exists, e := s.Client.BucketExists(ctx, s.Bucket)
+	if e != nil || exists {
+		return e
+	}
+	return s.Client.MakeBucket(ctx, s.Bucket, minio.MakeBucketOptions{})
 }
 func (s *ArtifactStore) read(ctx context.Context, key string, size int64, sha string) ([]byte, error) {
 	if size > 16<<20 {

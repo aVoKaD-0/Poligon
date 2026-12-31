@@ -31,15 +31,23 @@ type Config struct {
 	Env, HTTPAddr, GRPCAddr, DatabaseURL, NATSURL, NATSUser, NATSPassword string
 	AuthMode                                                              string
 	TrustAuthProxy                                                        bool
+	accountSMTP                                                           accountSMTP
 	Origin, OIDCIssuer, OIDCClientID, OIDCClientSecret                    string
 	S3Endpoint, S3PublicEndpoint, S3AccessKey, S3SecretKey, S3Bucket      string
-	S3TLS                                                                 bool
+	S3TLS, S3PublicTLS                                                    bool
 	MasterKey                                                             []byte
 	ServiceTokens                                                         map[string]string
 	TLSCert, TLSKey, TLSCA                                                string
 	AllowedHosts                                                          []string
 	AllowPrivate                                                          bool
 	GlobalConcurrency, GlobalEvaluations                                  int
+	Features                                                              Features
+	TesterAddr, ConnectionAddr, DeliveryAddr                              string
+	TesterEnvironmentID                                                   string
+	TesterMonthlyBudgetMinor                                              int64
+	SMSURL, SMSToken                                                      string
+	SMSDailyLimit                                                         int
+	GatewayAddr, GatewayToken, GatewayURL                                 string
 }
 
 func LoadConfig() (Config, error) {
@@ -47,6 +55,9 @@ func LoadConfig() (Config, error) {
 	c.AuthMode = os.Getenv("AUTH_MODE")
 	c.TrustAuthProxy = os.Getenv("AUTH_TRUST_PROXY") == "true"
 	var err error
+	if c.accountSMTP, err = loadAccountSMTP(); err != nil {
+		return c, err
+	}
 	for key, target := range map[string]*int{"GLOBAL_CONCURRENCY": &c.GlobalConcurrency, "GLOBAL_EVALUATION_CONCURRENCY": &c.GlobalEvaluations} {
 		if raw := os.Getenv(key); raw != "" {
 			n, e := strconv.Atoi(raw)
@@ -55,6 +66,9 @@ func LoadConfig() (Config, error) {
 			}
 			*target = n
 		}
+	}
+	if err = c.loadV2(); err != nil {
+		return c, err
 	}
 	c.MasterKey, err = base64.StdEncoding.DecodeString(os.Getenv("CREDENTIAL_MASTER_KEY"))
 	if err != nil || len(c.MasterKey) != 32 {
@@ -94,6 +108,49 @@ func LoadConfig() (Config, error) {
 		return c, errors.New("production requires HTTPS, OIDC or password auth, mTLS, S3 TLS and public agent networks")
 	}
 	return c, nil
+}
+func (c *Config) loadV2() error {
+	for key, target := range map[string]*bool{"FEATURE_ACCOUNTS": &c.Features.Accounts, "FEATURE_PLANNING": &c.Features.Planning, "FEATURE_PROBES": &c.Features.Probes, "FEATURE_PLAN_RUNS": &c.Features.PlanRuns, "FEATURE_COMMERCE": &c.Features.Commerce} {
+		switch os.Getenv(key) {
+		case "", "false":
+		case "true":
+			*target = true
+		default:
+			return errors.New(key + " must be true or false")
+		}
+	}
+	c.TesterAddr, c.ConnectionAddr, c.DeliveryAddr = os.Getenv("TESTER_GRPC_ADDR"), os.Getenv("CONNECTION_GRPC_ADDR"), os.Getenv("DELIVERY_GRPC_ADDR")
+	c.TesterEnvironmentID = env("TESTER_ENVIRONMENT_VERSION_ID", Environment22ID)
+	if !validID(c.TesterEnvironmentID) {
+		return errors.New("TESTER_ENVIRONMENT_VERSION_ID must be a UUID")
+	}
+	c.GatewayAddr, c.GatewayToken = os.Getenv("GATEWAY_ADDR"), os.Getenv("DELIVERY_GATEWAY_TOKEN")
+	if c.GatewayAddr != "" && len(c.GatewayToken) < 24 {
+		return errors.New("GATEWAY_ADDR requires DELIVERY_GATEWAY_TOKEN of at least 24 characters")
+	}
+	if c.GatewayURL = strings.TrimRight(os.Getenv("DELIVERY_PUBLIC_URL"), "/"); c.GatewayURL != "" {
+		if u, e := url.Parse(c.GatewayURL); e != nil || u.Hostname() == "" || (u.Scheme != "https" && c.Env != "local") {
+			return errors.New("DELIVERY_PUBLIC_URL must be an HTTPS URL")
+		}
+	}
+	// Browsers and workers may reach storage through a TLS proxy while Platform uses loopback.
+	c.S3PublicTLS = env("S3_PUBLIC_TLS", os.Getenv("S3_TLS")) == "true"
+	c.SMSURL, c.SMSToken = os.Getenv("SMS_GATEWAY_URL"), os.Getenv("SMS_GATEWAY_TOKEN")
+	if c.SMSURL != "" {
+		if u, e := url.Parse(c.SMSURL); e != nil || u.Scheme != "https" || u.Hostname() == "" || c.SMSToken == "" {
+			return errors.New("SMS_GATEWAY_URL must be HTTPS and requires SMS_GATEWAY_TOKEN")
+		}
+	}
+	limit, e := strconv.Atoi(env("SMS_DAILY_LIMIT", "200"))
+	if e != nil || limit < 1 {
+		return errors.New("SMS_DAILY_LIMIT must be a positive integer")
+	}
+	c.SMSDailyLimit = limit
+	c.TesterMonthlyBudgetMinor, e = strconv.ParseInt(env("TESTER_MONTHLY_BUDGET_MINOR", "100000"), 10, 64)
+	if e != nil || c.TesterMonthlyBudgetMinor < 0 {
+		return errors.New("TESTER_MONTHLY_BUDGET_MINOR must be a non-negative integer")
+	}
+	return nil
 }
 func env(k, d string) string {
 	if v := os.Getenv(k); v != "" {
@@ -193,6 +250,12 @@ func stringsOf(v any) []string {
 }
 func sub(o Object, k string) Object { v, _ := o[k].(map[string]any); return v }
 func encrypt(key []byte, plain string) ([]byte, error) {
+	return seal(key, "poligon.credentials.v1", plain)
+}
+func decrypt(key, b []byte) (string, error) { return unseal(key, "poligon.credentials.v1", b) }
+
+// The purpose is authenticated, so ciphertext cannot be moved between kinds of secrets.
+func seal(key []byte, purpose, plain string) ([]byte, error) {
 	b, e := aes.NewCipher(key)
 	if e != nil {
 		return nil, e
@@ -205,9 +268,9 @@ func encrypt(key []byte, plain string) ([]byte, error) {
 	if _, e = rand.Read(n); e != nil {
 		return nil, e
 	}
-	return a.Seal(n, n, []byte(plain), []byte("poligon.credentials.v1")), nil
+	return a.Seal(n, n, []byte(plain), []byte(purpose)), nil
 }
-func decrypt(key, b []byte) (string, error) {
+func unseal(key []byte, purpose string, b []byte) (string, error) {
 	c, e := aes.NewCipher(key)
 	if e != nil {
 		return "", e
@@ -216,7 +279,7 @@ func decrypt(key, b []byte) (string, error) {
 	if e != nil || len(b) < a.NonceSize() {
 		return "", errors.New("invalid ciphertext")
 	}
-	p, e := a.Open(nil, b[:a.NonceSize()], b[a.NonceSize():], []byte("poligon.credentials.v1"))
+	p, e := a.Open(nil, b[:a.NonceSize()], b[a.NonceSize():], []byte(purpose))
 	return string(p), e
 }
 

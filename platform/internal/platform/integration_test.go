@@ -33,6 +33,7 @@ type fixture struct {
 	http                     http.Handler
 	cookies                  []*http.Cookie
 	csrf, p, agent, scenario string
+	t                        *testing.T
 }
 
 func integrationDB(t *testing.T) *DB {
@@ -96,6 +97,9 @@ func (f *fixture) request(method, path string, o any, headers map[string]string)
 	}
 	w := httptest.NewRecorder()
 	f.http.ServeHTTP(w, req)
+	if f.t != nil && strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
+		checkResponse(f.t, method, path, w)
+	}
 	return w
 }
 func requireStatus(t *testing.T, w *httptest.ResponseRecorder, want int) Object {
@@ -112,7 +116,7 @@ func newFixture(t *testing.T) *fixture {
 	if e := a.SeedCatalog(ctx); e != nil {
 		t.Fatal(e)
 	}
-	f := &fixture{a: a, http: a.Handler()}
+	f := &fixture{a: a, http: a.Handler(), t: t}
 	login := f.request("GET", "/api/v1/auth/login", nil, nil)
 	if login.Code != 302 {
 		t.Fatal(login.Body.String())

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -63,8 +64,49 @@ func ValidateDefinition(kind string, d Object) error {
 		if _, e := time.LoadLocation(str(d, "business_timezone")); e != nil {
 			return invalid("Unknown business_timezone")
 		}
+		if e := validateInitialOrders(d); e != nil {
+			return e
+		}
 		if str(d, "modality") == "voice" && d["voice_actions"] == nil {
 			return invalid("voice_actions required for voice")
+		}
+	}
+	return nil
+}
+
+// Orders are optional. When present, they follow the shared schema and refer to clients
+// of the same fixture.
+func validateInitialOrders(d Object) error {
+	fixture := sub(d, "initial_fixture")
+	raw, ok := fixture["orders"]
+	if !ok {
+		return nil
+	}
+	rows, ok := raw.([]any)
+	if !ok {
+		return invalidAt("/initial_fixture/orders", "TYPE", "orders должен быть массивом")
+	}
+	clients := map[string]bool{}
+	for _, client := range objects(fixture["clients"]) {
+		clients[str(client, "id")] = true
+	}
+	seen := map[string]bool{}
+	for i, item := range rows {
+		path := "/initial_fixture/orders/" + strconv.Itoa(i)
+		if e := validateComponent("InitialOrder", item); e != nil {
+			var api *APIError
+			if errors.As(e, &api) {
+				api.Details.(Object)["path"] = path + str(api.Details.(Object), "path")
+			}
+			return e
+		}
+		order := item.(map[string]any)
+		if seen[str(order, "id")] {
+			return invalidAt(path+"/id", "DUPLICATE_ID", "ID исходной заявки повторяется")
+		}
+		seen[str(order, "id")] = true
+		if !clients[str(order, "client_id")] {
+			return invalidAt(path+"/client_id", "UNKNOWN_CLIENT", "Клиент заявки отсутствует в initial_fixture.clients")
 		}
 	}
 	return nil
@@ -157,7 +199,25 @@ func ValidatorConnection(c Config, address string) (*grpc.ClientConn, error) {
 	}
 	return grpc.NewClient(address, grpc.WithTransportCredentials(creds))
 }
+
+const (
+	environmentCapabilities  = "/poligon.environment.v1.EnvironmentService/GetCapabilities"
+	intelligenceCapabilities = "/poligon.intelligence.v1.IntelligenceService/GetCapabilities"
+)
+
 func (v *RemoteValidators) call(ctx context.Context, conn *grpc.ClientConn, path string, input Object) (Object, error) {
+	o, e := v.discover(ctx, conn, path, input)
+	if e != nil {
+		return nil, e
+	}
+	if rows, ok := o["errors"].([]any); ok && len(rows) > 0 {
+		return nil, &APIError{422, "VALIDATION_ERROR", "Внешний validator отклонил definition", Object{"errors": rows}}
+	}
+	return o, nil
+}
+
+// discover returns a well-formed answer together with the scenario issues it lists.
+func (v *RemoteValidators) discover(ctx context.Context, conn *grpc.ClientConn, path string, input Object) (Object, error) {
 	if conn == nil {
 		return nil, fail(503, "DEPENDENCY_UNAVAILABLE", "Validator unavailable")
 	}
@@ -192,9 +252,6 @@ func (v *RemoteValidators) call(ctx context.Context, conn *grpc.ClientConn, path
 		if !ok || str(issue, "path") == "" || str(issue, "code") == "" || str(issue, "message") == "" {
 			return nil, fail(503, "INVALID_PROVIDER_RESPONSE", "Invalid provider validation issue")
 		}
-	}
-	if rows, ok := o["errors"].([]any); ok && len(rows) > 0 {
-		return nil, &APIError{422, "VALIDATION_ERROR", "Внешний validator отклонил definition", Object{"errors": rows}}
 	}
 	return o, nil
 }

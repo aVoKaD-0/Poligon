@@ -3,8 +3,8 @@ export type AgentDefinition = { "schema_version": 1; "adapter": "http-json-v1" |
 export type ScenarioDefinition = { "schema_version": 1; "dataset_item_id": string; "title": string; "modality": "text" | "voice"; "environment_version_id": string; "template_id": string; "template_version": string; "initial_fixture": Record<string, unknown>; "actor_customer_ref": string; "virtual_clock": string; "business_timezone": string; "client_goal": string; "client_known_facts": Record<string, unknown>; "simulator_version_id": string; "fault_rules": Array<Record<string, unknown>>; "assertions": Array<Record<string, unknown>>; "limits": { "max_client_turns": number; "max_tool_calls": number; "session_duration_ms": number; "budget_minor"?: number }; "seed_policy": Record<string, unknown>; "voice_actions"?: Array<Record<string, unknown>> };
 export type ArtifactRef = { "artifact_id": string; "sha256": string; "size_bytes": string; "mime": string; "kind": "conversation" | "tool_calls" | "environment_snapshot" | "environment_audit" | "execution_manifest" | "audio_track" | "audio_alignment" | "assessment" | "diagnostics" };
 export type APIError = { "error": { "code": string; "message": string; "request_id": string; "details": Record<string, unknown> } };
-export type Project = { "id": string; "name": string; "revision": string; "concurrency": number; "created_at": string };
-export type ProjectInput = { "name": string };
+export type Project = { "id": string; "name": string; "revision": string; "concurrency": number; "created_at": string; "description"?: string; "timezone"?: string; "archived"?: boolean };
+export type ProjectInput = { "name": string; "description"?: string; "timezone"?: string; "archived"?: boolean };
 export type Member = { "id": string; "user_id": string; "role": "owner" | "editor" | "viewer"; "name": string };
 export type MemberInput = { "user_id": string; "role": "owner" | "editor" | "viewer" };
 export type RoleInput = { "role": "owner" | "editor" | "viewer" };
@@ -23,7 +23,7 @@ export type Session = { "id": string; "project_id": string; "run_id": string; "s
 export type Evaluation = { "id": string; "session_id": string; "attempt_no": number; "evaluation_group_id": string; "purpose": "primary" | "manual"; "retry_index": number; "current": boolean; "evaluator_version_id": string; "status": "queued" | "running" | "completed" | "failed" | "cancelled"; "cancel_requested": boolean; "lease_expiry": string | null; "deadline": string | null; "assessment_ref": ArtifactRef | null; "assessment": Record<string, unknown> | null; "error": Record<string, unknown> | null; "created_at": string };
 export type EvaluationInput = { "evaluator_version_id": string };
 export type EvaluationAccepted = { "evaluation_id": string; "evaluation_group_id": string; "purpose": "manual"; "status": "queued" };
-export type Profile = { "id": string; "name": string; "csrf_token": string; "session_expires_at": string; "project_roles": Array<{ "project_id": string; "role": "owner" | "editor" | "viewer" }> };
+export type Profile = { "id": string; "name": string; "nickname": string; "email": string | null; "email_verified": boolean; "created_at": string | null; "csrf_token": string; "session_expires_at": string; "project_roles": Array<{ "project_id": string; "role": "owner" | "editor" | "viewer" }>; "phone": string | null; "phone_verified": boolean; "mfa_enabled": boolean };
 export type Report = { "run": Run; "sessions": Array<Record<string, unknown>>; "assertion_counts": Record<string, number>; "pass_rate": { "passed": number; "denominator": number; "excluded": number; "inconclusive": number }; "usage": Record<string, unknown>; "artifact_refs": Array<Record<string, unknown>> };
 export type Comparison = { "baseline_run_id": string; "candidate_run_id": string; "items": Array<{ "case": string; "baseline": Record<string, unknown> | null; "candidate": Record<string, unknown> | null; "change": "unchanged" | "missing" | "excluded" | "improved" | "regressed" }> };
 export type SessionEventsPage = { "items": Array<Record<string, unknown>>; "next_cursor": string | null; "attempt_no": number; "completeness": Record<string, unknown> };
@@ -35,14 +35,83 @@ export type CredentialPage = { "items": Array<Credential>; "next_cursor": string
 export type RunPage = { "items": Array<Run>; "next_cursor": string | null };
 export type SessionPage = { "items": Array<Session>; "next_cursor": string | null };
 export type EvaluationPage = { "items": Array<Evaluation>; "next_cursor": string | null };
-export type PasswordLoginInput = { "username": string; "password": string };
-export type PasswordRegisterInput = { "username": string; "password": string; "name"?: string };
+export type PasswordLoginInput = { "email": string; "password": string } | { "username": string; "password": string } | { "phone": string; "password": string };
+export type PasswordRegisterInput = { "email": string; "password": string; "nickname": string } | { "phone": string; "nickname": string; "password": string };
+export type EmailProof = { "challenge_id": string; "code": string };
+export type EmailChallenge = { "challenge_id": string; "expires_in": number; "resend_after": number };
+export type PasswordResetRequest = { "email": string } | { "phone": string };
+export type PasswordResetInput = { "challenge_id": string; "code": string; "new_password": string };
+export type PasswordChangeInput = { "current_password": string; "new_password": string };
+export type ProfilePatch = { "nickname": string };
+export type ProfileEmailInput = { "email": string; "current_password": string };
+export type DeleteProfileInput = { "current_password": string };
 export type PasswordSession = { "id": string; "name": string };
+export type AccountAction = { "ok": boolean };
+export type ApiFailure = { "error": { "code": string; "message": string; "request_id": string; "details": Record<string, unknown> } };
+export type Receipt = { "ok": true };
+export type SecondFactor = { "challenge_id": string; "expires_in": number; "methods": Array<"totp" | "recovery"> };
+export type SourceFragment = { "document_id": string; "revision": number; "locator": string; "text": string };
+export type BriefInput = { "goal": string; "language": string; "allowed": Array<string>; "forbidden": Array<string>; "success": Array<string>; "sources": Array<SourceFragment>; "agent_version_id"?: string; "channel"?: string; "operator_policy"?: string; "hosting"?: "cloud" | "on_prem"; "budget_minor"?: number; "current_problem"?: string; "volume_per_month"?: number; "impact_minor"?: number; "region"?: string; "timezone"?: string; "acceptance_owner"?: string; "external_model_consent"?: boolean };
+export type BriefRecord = { "id": string; "revision": number; "state": "draft" | "submitted"; "content": BriefInput };
+export type Budget = { "currency": "RUB"; "max_cost_minor": number; "max_turns": number; "max_calls": number; "max_sessions": number; "deadline_seconds": number };
+export type CapabilitySet = { "environment_version_id": string; "simulator_version_id": string; "evaluator_version_id": string; "tools": Array<string>; "faults": Array<string>; "rules": Array<string>; "initial_orders": boolean; "evidence": Array<string> };
+export type Requirement = { "key": string; "statement": string; "source": string; "confirmed": boolean; "evidence": Array<string>; "observations": Array<string>; "gap"?: string };
+export type Question = { "key": string; "text": string; "blocks": Array<string>; "reason": string };
+export type AgentProfile = { "requirements": Array<Requirement>; "questions": Array<Question>; "limitations": Array<string>; "observed_tools"?: Array<string> };
+export type Answer = { "question": string; "answer": string };
+export type InitialOrder = { "id": string; "client_id": string; "address": string; "date": string; "time_window": string; "status": "active" | "cancelled"; "version": number; "slot_id"?: string };
+export type Finding = { "case_key": string; "requirement": string; "expected": string; "actual": string; "verdict": "pass" | "fail" | "inconclusive"; "evidence": Array<{ "artifact_id": string; "sha256": string; "locator": string }>; "severity": "critical" | "major" | "minor" | "info"; "recommendation": string; "hypothesis"?: string };
+export type PlanCase = { "key": string; "requirements": Array<string>; "risk": string; "priority": "critical" | "normal"; "goal": string; "expected": string; "evidence": Array<string>; "tools": Array<string>; "state": "ready" | "blocked" | "excluded"; "reason"?: string; "definition"?: ScenarioDefinition };
+export type TestPlan = { "cases": Array<PlanCase>; "uncovered": Array<string>; "estimate_minor"?: number; "limits": Budget };
+export type CheckIssue = { "code": string; "path": string; "message": string };
+export type PlanReview = { "issues": Array<CheckIssue>; "ready": Array<string>; "uncovered": Array<string>; "valid": boolean; "plan": RevisionRef };
+export type ResultSummary = { "findings": Array<Finding>; "limitations": Array<string>; "proposed_cases": Array<PlanCase>; "fixed": Array<string>; "regressions": Array<string> };
+export type ProbeRecord = { "case_key": string; "run_id": string; "session_id": string; "observation": string; "proof": "statement" | "tool" | "state"; "artifact_ids": Array<string> };
+export type MeasuredCase = { "case_key": string; "session_id": string; "assessment": Assessment; "evidence": Array<ArtifactRef> };
+export type AnalyzeBriefInput = { "brief": BriefRecord; "capabilities": CapabilitySet };
+export type AnalyzeBriefOutput = AgentProfile;
+export type ProposeProbesInput = { "profile": AgentProfile; "capabilities": CapabilitySet; "limits": Budget };
+export type ProposeProbesOutput = TestPlan;
+export type RefineProfileInput = { "profile": AgentProfile; "answers": Array<Answer>; "observations": Array<ProbeRecord> };
+export type RefineProfileOutput = AgentProfile;
+export type GeneratePlanInput = { "profile": AgentProfile; "capabilities": CapabilitySet; "limits": Budget };
+export type GeneratePlanOutput = TestPlan;
+export type ValidatePlanInput = { "profile": AgentProfile; "plan": TestPlan; "capabilities": CapabilitySet };
+export type ValidatePlanOutput = PlanReview;
+export type ExplainFindingsInput = { "plan": TestPlan; "current": Array<MeasuredCase>; "baseline": Array<MeasuredCase> };
+export type ExplainFindingsOutput = ResultSummary;
+export type JobTicket = { "job_id": string };
+export type RevisionRef = { "id": string; "revision": number };
+export type TesterJob = { "job_id": string; "operation": "AnalyzeBrief" | "ProposeProbes" | "RefineProfile" | "GeneratePlan" | "ValidatePlan" | "ExplainFindings"; "state": "queued" | "running" | "completed" | "failed" | "cancelled" | "superseded"; "input_hash": string; "output"?: RevisionRef; "error"?: CheckIssue; "spent_minor"?: number; "target_id"?: string; "target_revision"?: number };
+export type ProfileRecord = { "id": string; "revision": number; "brief": RevisionRef; "content": AgentProfile };
+export type PlanRecord = { "id": string; "revision": number; "profile": RevisionRef; "kind": "probe" | "test"; "state": "draft" | "validated" | "approved" | "published" | "stale"; "content": TestPlan; "scenario_version_ids"?: Array<string>; "approval"?: ApprovalRecord; "capabilities": CapabilitySet; "case_bindings"?: Array<{ "case_key": string; "scenario_version_id": string }> };
+export type RunTicket = { "run_id": string; "plan": RevisionRef };
+export type Assessment = { "schema_version": 1; "project_id": string; "run_id": string; "session_id": string; "attempt_no": number; "evaluation_id": string; "evaluator_version_id": string; "manifest_sha256": string; "verdict": "pass" | "fail" | "inconclusive"; "simulation_validity": "valid" | "invalid" | "unknown"; "assertions": Array<{ "assertion_id": string; "rule_id": string; "required": boolean; "status": "pass" | "fail" | "inconclusive" | "error" | "not_applicable"; "expected"?: unknown; "actual"?: unknown; "reason": string; "applicability"?: unknown; "evidence": Array<{ "artifact_id": string; "json_pointer": string }> }>; "scores": Array<Record<string, unknown>>; "completeness": Record<string, unknown>; "usage": Record<string, unknown> };
+export type ConnectionCheck = { "id": string; "state": "queued" | "running" | "passed" | "failed"; "stage": "queued" | "dns" | "tls" | "open" | "close" | "done"; "duration_ms"?: number; "error"?: CheckIssue };
+export type BuildInput = { "brief": RevisionRef; "model": string; "instruction": string; "allowed_tools": Array<string>; "knowledge_ids": Array<string>; "confirm_actions": Array<string>; "examples": Array<string>; "limits": Budget; "provider_credential_ref"?: string };
+export type AgentBuild = { "id": string; "state": "queued" | "building" | "ready" | "failed"; "settings": BuildInput; "agent_version_id"?: string; "build_sha256"?: string; "error"?: CheckIssue };
+export type Offer = { "brief": RevisionRef; "build_id": string; "amount_minor": number; "currency": "RUB"; "hosting": "cloud" | "on_prem"; "terms": string; "run_ids": Array<string>; "monthly_limit": number };
+export type Sale = { "id": string; "revision": number; "offer": Offer; "acceptance": "proposed" | "changes_requested" | "accepted" | "terminated"; "payment": "pending" | "paid" | "refunded"; "reason"?: string };
+export type Deployment = { "id": string; "order_id": string; "build_id": string; "state": "provisioning" | "active" | "failed" | "revoked"; "endpoint"?: string; "package_sha256"?: string; "error"?: CheckIssue };
+export type ExecutionPolicy = { "plan_id": string; "revision": number; "approval_id": string; "purpose": "probe" | "test"; "allowed_tools": Array<string>; "deadline": string; "cost_ceiling_minor": number };
+export type ApprovalRecord = { "id": string; "agent_version_id": string; "allowed_tools": Array<string>; "approved_cost_minor": number; "accepted_gaps": Array<string>; "approved_by": string; "approved_at": string };
+export type BuildReceipt = { "build_sha256": string; "endpoint": string; "adapter": "http-json-v1" };
+export type ReleaseReceipt = { "endpoint"?: string; "package_sha256"?: string; "build_sha256": string };
+export type ProvisionRequest = { "build_sha256": string; "hosting": "cloud" | "on_prem"; "monthly_limit": number };
+export type ConnectionInput = { "agent_version_id": string; "endpoint": string; "adapter": "http-json-v1"; "timeout_ms": number };
 export type Operations = {
-  loginWithPassword: { request: PasswordLoginInput; response: PasswordSession; path: Record<string, unknown> };
-  registerWithPassword: { request: PasswordRegisterInput; response: PasswordSession; path: Record<string, unknown> };
+  loginWithPassword: { request: PasswordLoginInput; response: PasswordSession | SecondFactor; path: Record<string, unknown> };
+  registerWithPassword: { request: PasswordRegisterInput; response: EmailChallenge; path: Record<string, unknown> };
+  verifyRegistration: { request: EmailProof; response: PasswordSession; path: Record<string, unknown> };
+  requestPasswordReset: { request: PasswordResetRequest; response: EmailChallenge; path: Record<string, unknown> };
+  resetPassword: { request: PasswordResetInput; response: AccountAction; path: Record<string, unknown> };
   logout: { request: unknown; response: Record<string, unknown>; path: Record<string, unknown> };
   getProfile: { request: unknown; response: Profile; path: Record<string, unknown> };
+  updateProfile: { request: ProfilePatch; response: Profile; path: Record<string, unknown> };
+  deleteProfile: { request: DeleteProfileInput; response: AccountAction; path: Record<string, unknown> };
+  changePassword: { request: PasswordChangeInput; response: AccountAction; path: Record<string, unknown> };
+  requestProfileEmail: { request: ProfileEmailInput; response: EmailChallenge; path: Record<string, unknown> };
+  verifyProfileEmail: { request: EmailProof; response: AccountAction; path: Record<string, unknown> };
   listProjects: { request: unknown; response: ProjectPage; path: Record<string, unknown> };
   createProject: { request: ProjectInput; response: Project; path: Record<string, unknown> };
   getProject: { request: unknown; response: Project; path: { "project_id": string } };
@@ -93,8 +162,60 @@ export type Operations = {
   getEvaluation: { request: unknown; response: Evaluation; path: { "project_id": string; "session_id": string; "evaluation_id": string } };
   cancelEvaluation: { request: unknown; response: Record<string, unknown>; path: { "project_id": string; "session_id": string; "evaluation_id": string } };
   compareRuns: { request: unknown; response: Comparison; path: { "project_id": string } };
+  verifyFactor: { request: { "challenge_id": string; "totp": string } | { "challenge_id": string; "recovery_code": string }; response: PasswordSession; path: Record<string, unknown> };
+  startTotp: { request: { "current_password": string }; response: { "setup_id": string; "otpauth_uri": string; "expires_in": number }; path: Record<string, unknown> };
+  confirmTotp: { request: { "setup_id": string; "code": string }; response: { "recovery_codes": Array<string> }; path: Record<string, unknown> };
+  disableTotp: { request: { "current_password": string; "totp": string }; response: Receipt; path: Record<string, unknown> };
+  changePhone: { request: { "phone": string; "current_password": string }; response: EmailChallenge; path: Record<string, unknown> };
+  verifyPhone: { request: { "challenge_id": string; "code": string }; response: Profile; path: Record<string, unknown> };
+  listDevices: { request: unknown; response: { "items": Array<{ "id": string; "current": boolean; "created_at": string; "last_seen_at": string; "device": string }> }; path: Record<string, unknown> };
+  revokeDevice: { request: unknown; response: Receipt; path: { "id": string } };
+  revokeAllDevices: { request: { "current_password": string }; response: Receipt; path: Record<string, unknown> };
+  invite: { request: { "email": string; "role": "editor" | "viewer" }; response: { "id": string; "expires_at": string }; path: { "project_id": string } };
+  acceptInvite: { request: { "token": string }; response: { "project_id": string }; path: Record<string, unknown> };
+  createBrief: { request: BriefInput; response: BriefRecord; path: { "project_id": string } };
+  listBriefs: { request: unknown; response: { "items": Array<BriefRecord> }; path: { "project_id": string } };
+  readBrief: { request: unknown; response: BriefRecord; path: { "project_id": string; "brief_id": string } };
+  replaceBrief: { request: BriefInput; response: BriefRecord; path: { "project_id": string; "brief_id": string } };
+  submitBrief: { request: unknown; response: BriefRecord; path: { "project_id": string; "brief_id": string } };
+  startAnalysis: { request: { "brief": RevisionRef; "limits": Budget; "allow_external_model"?: boolean }; response: JobTicket; path: { "project_id": string } };
+  getTesterJob: { request: unknown; response: TesterJob; path: { "project_id": string; "job_id": string } };
+  cancelTesterJob: { request: unknown; response: TesterJob; path: { "project_id": string; "job_id": string } };
+  readAgentProfile: { request: unknown; response: ProfileRecord; path: { "project_id": string; "id": string } };
+  refineProfile: { request: { "profile": RevisionRef; "answers": Array<Answer>; "probe_run_ids": Array<string>; "limits": Budget; "allow_external_model"?: boolean }; response: JobTicket; path: { "project_id": string } };
+  generatePlan: { request: { "profile": RevisionRef; "kind": "probe" | "test"; "limits": Budget; "allow_external_model"?: boolean }; response: JobTicket; path: { "project_id": string } };
+  listPlans: { request: unknown; response: { "items": Array<PlanRecord> }; path: { "project_id": string } };
+  readTesterPlan: { request: unknown; response: PlanRecord; path: { "project_id": string; "id": string } };
+  editTestPlan: { request: TestPlan; response: PlanRecord; path: { "project_id": string; "id": string } };
+  validateTestPlan: { request: unknown; response: JobTicket; path: { "project_id": string; "id": string } };
+  readPlanReview: { request: unknown; response: PlanReview; path: { "project_id": string; "id": string } };
+  approvePlan: { request: { "agent_version_id": string; "allowed_tools": Array<string>; "sandbox_confirmed": true; "approved_cost_minor": number; "accepted_gaps": Array<string> }; response: PlanRecord; path: { "project_id": string; "id": string } };
+  publishPlan: { request: unknown; response: PlanRecord; path: { "project_id": string; "id": string } };
+  executePlan: { request: { "agent_version_id": string; "seed": number; "repeats": number; "concurrency": number; "baseline_run_id"?: string }; response: RunTicket; path: { "project_id": string; "id": string } };
+  explainRun: { request: { "run_id": string; "baseline_run_id"?: string; "limits": Budget; "allow_external_model"?: boolean }; response: JobTicket; path: { "project_id": string } };
+  readSummary: { request: unknown; response: ResultSummary; path: { "project_id": string; "id": string } };
+  checkAgent: { request: { "sandbox_confirmed": true }; response: ConnectionCheck; path: { "project_id": string; "resource_id": string; "version_id": string } };
+  getConnectionCheck: { request: unknown; response: ConnectionCheck; path: { "project_id": string; "id": string } };
+  requestBuild: { request: BuildInput; response: AgentBuild; path: { "project_id": string } };
+  getAgentBuild: { request: unknown; response: AgentBuild; path: { "project_id": string; "id": string } };
+  offerBuild: { request: Offer; response: Sale; path: { "project_id": string } };
+  listOrders: { request: unknown; response: { "items": Array<Sale> }; path: { "project_id": string } };
+  getOffer: { request: unknown; response: Sale; path: { "project_id": string; "id": string } };
+  acceptBuild: { request: { "build_id": string; "run_ids": Array<string> }; response: Sale; path: { "project_id": string; "id": string } };
+  requestChanges: { request: { "reason": string }; response: Sale; path: { "project_id": string; "id": string } };
+  recordPayment: { request: { "status": "paid" | "refunded"; "receipt_ref": string }; response: Sale; path: { "project_id": string; "id": string } };
+  deploy: { request: { "order_id": string }; response: Deployment; path: { "project_id": string } };
+  listDeployments: { request: unknown; response: { "items": Array<Deployment> }; path: { "project_id": string } };
+  getDeployment: { request: unknown; response: Deployment; path: { "project_id": string; "id": string } };
+  revokeDeployment: { request: unknown; response: Deployment; path: { "project_id": string; "id": string } };
+  issueKey: { request: unknown; response: { "key_id": string; "secret": string }; path: { "project_id": string; "id": string } };
+  usage: { request: unknown; response: { "period_start": string; "period_end": string; "messages": number; "limit": number; "spent_minor": number; "currency": "RUB" }; path: { "project_id": string } };
+  forkTestPlan: { request: unknown; response: PlanRecord; path: { "project_id": string; "id": string } };
+  forkBrief: { request: unknown; response: BriefRecord; path: { "project_id": string; "brief_id": string } };
+  listTesterJobs: { request: unknown; response: { "items": Array<TesterJob> }; path: { "project_id": string } };
+  listProfiles: { request: unknown; response: { "items": Array<ProfileRecord> }; path: { "project_id": string } };
 };
-export class PlatformError extends Error { constructor(public status: number, public body: APIError) { super(body.error.message); } }
+export class PlatformError extends Error { constructor(public status: number, public body: ApiFailure) { super(body.error.message); } }
 export async function platformRequest<K extends keyof Operations>(operation: K, options: { path: Operations[K]['path']; body?: Operations[K]['request']; csrfToken?: string; idempotencyKey?: string; etag?: string; query?: Record<string, string>; signal?: AbortSignal }): Promise<Operations[K]['response']> {
   const spec = routes[operation];
   let path: string = spec.path;
@@ -106,7 +227,7 @@ export async function platformRequest<K extends keyof Operations>(operation: K, 
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.etag) headers['If-Match'] = options.etag;
   const response = await fetch(path, {method: spec.method, credentials: 'same-origin', headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: options.signal});
-  if (!response.ok) throw new PlatformError(response.status, await response.json() as APIError);
+  if (!response.ok) throw new PlatformError(response.status, await response.json() as ApiFailure);
   return await response.json() as Operations[K]['response'];
 }
 const routes = {
@@ -118,6 +239,18 @@ const routes = {
     "method": "POST",
     "path": "/api/v1/auth/register"
   },
+  "verifyRegistration": {
+    "method": "POST",
+    "path": "/api/v1/auth/register/verify"
+  },
+  "requestPasswordReset": {
+    "method": "POST",
+    "path": "/api/v1/auth/password/reset/request"
+  },
+  "resetPassword": {
+    "method": "POST",
+    "path": "/api/v1/auth/password/reset/confirm"
+  },
   "logout": {
     "method": "POST",
     "path": "/api/v1/auth/logout"
@@ -125,6 +258,26 @@ const routes = {
   "getProfile": {
     "method": "GET",
     "path": "/api/v1/me"
+  },
+  "updateProfile": {
+    "method": "PATCH",
+    "path": "/api/v1/me"
+  },
+  "deleteProfile": {
+    "method": "DELETE",
+    "path": "/api/v1/me"
+  },
+  "changePassword": {
+    "method": "POST",
+    "path": "/api/v1/me/password"
+  },
+  "requestProfileEmail": {
+    "method": "POST",
+    "path": "/api/v1/me/email"
+  },
+  "verifyProfileEmail": {
+    "method": "POST",
+    "path": "/api/v1/me/email/verify"
   },
   "listProjects": {
     "method": "GET",
@@ -325,5 +478,213 @@ const routes = {
   "compareRuns": {
     "method": "GET",
     "path": "/api/v1/projects/{project_id}/comparisons"
+  },
+  "verifyFactor": {
+    "method": "POST",
+    "path": "/api/v1/auth/mfa/verify"
+  },
+  "startTotp": {
+    "method": "POST",
+    "path": "/api/v1/me/mfa/totp/setup"
+  },
+  "confirmTotp": {
+    "method": "POST",
+    "path": "/api/v1/me/mfa/totp/confirm"
+  },
+  "disableTotp": {
+    "method": "POST",
+    "path": "/api/v1/me/mfa/disable"
+  },
+  "changePhone": {
+    "method": "POST",
+    "path": "/api/v1/me/phone"
+  },
+  "verifyPhone": {
+    "method": "POST",
+    "path": "/api/v1/me/phone/verify"
+  },
+  "listDevices": {
+    "method": "GET",
+    "path": "/api/v1/me/sessions"
+  },
+  "revokeDevice": {
+    "method": "DELETE",
+    "path": "/api/v1/me/sessions/{id}"
+  },
+  "revokeAllDevices": {
+    "method": "POST",
+    "path": "/api/v1/me/sessions/revoke-all"
+  },
+  "invite": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/invitations"
+  },
+  "acceptInvite": {
+    "method": "POST",
+    "path": "/api/v1/invitations/accept"
+  },
+  "createBrief": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/briefs"
+  },
+  "listBriefs": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/briefs"
+  },
+  "readBrief": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/briefs/{brief_id}"
+  },
+  "replaceBrief": {
+    "method": "PATCH",
+    "path": "/api/v1/projects/{project_id}/briefs/{brief_id}"
+  },
+  "submitBrief": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/briefs/{brief_id}/submit"
+  },
+  "startAnalysis": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/analyze"
+  },
+  "getTesterJob": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/jobs/{job_id}"
+  },
+  "cancelTesterJob": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/jobs/{job_id}/cancel"
+  },
+  "readAgentProfile": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/profiles/{id}"
+  },
+  "refineProfile": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/refine"
+  },
+  "generatePlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans"
+  },
+  "listPlans": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/plans"
+  },
+  "readTesterPlan": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}"
+  },
+  "editTestPlan": {
+    "method": "PATCH",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}"
+  },
+  "validateTestPlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}/validate"
+  },
+  "readPlanReview": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/reviews/{id}"
+  },
+  "approvePlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}/approve"
+  },
+  "publishPlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}/publish"
+  },
+  "executePlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}/runs"
+  },
+  "explainRun": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/explain"
+  },
+  "readSummary": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/summaries/{id}"
+  },
+  "checkAgent": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/agents/{resource_id}/versions/{version_id}/check"
+  },
+  "getConnectionCheck": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/connection-checks/{id}"
+  },
+  "requestBuild": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/agent-builds"
+  },
+  "getAgentBuild": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/agent-builds/{id}"
+  },
+  "offerBuild": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/orders"
+  },
+  "listOrders": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/orders"
+  },
+  "getOffer": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/orders/{id}"
+  },
+  "acceptBuild": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/orders/{id}/accept"
+  },
+  "requestChanges": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/orders/{id}/changes"
+  },
+  "recordPayment": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/orders/{id}/payment"
+  },
+  "deploy": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/deployments"
+  },
+  "listDeployments": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/deployments"
+  },
+  "getDeployment": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/deployments/{id}"
+  },
+  "revokeDeployment": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/deployments/{id}/revoke"
+  },
+  "issueKey": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/deployments/{id}/rotate-key"
+  },
+  "usage": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/usage"
+  },
+  "forkTestPlan": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/tester/plans/{id}/fork"
+  },
+  "forkBrief": {
+    "method": "POST",
+    "path": "/api/v1/projects/{project_id}/briefs/{brief_id}/fork"
+  },
+  "listTesterJobs": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/jobs"
+  },
+  "listProfiles": {
+    "method": "GET",
+    "path": "/api/v1/projects/{project_id}/tester/profiles"
   }
 } as const;

@@ -10,6 +10,8 @@ Environment и Intelligence опубликованы в отдельных ве�
 
 Сквозной Runner и обработчик оценки Intelligence относятся к следующим этапам команды. Результаты проверки, точные commits, новые catalog IDs и воспроизводимые команды: [docs/integration-stage3.md](docs/integration-stage3.md). Машинный статус: [docs/integration-status.json](docs/integration-status.json).
 
+**Контракт 2.2.** Добавлены вход по телефону и 2FA, приглашения, ИИ-тестировщик (бриф → профиль → план → согласие владельца → запуск → разбор), проверка подключения, сборка агента, заказы, размещения, ключи клиента и квоты. Всё включается флагами `FEATURE_*`, по умолчанию выключено. Устройство, настройки, обновление и откат: [docs/platform-2.2.md](docs/platform-2.2.md). Полный стенд всех сервисов: [deploy/stand](deploy/stand/README.md). Что согласовать с соседями: [docs/contracts-to-agree.md](docs/contracts-to-agree.md).
+
 ## Локальный запуск
 
 Нужны Docker Engine и Docker Compose.
@@ -48,8 +50,12 @@ go run ./cmd/platform serve
 
 ## Контракты
 
-- `contracts/openapi/platform.v1.json`: OpenAPI 3.1, 43 пути и 58 операций.
-- `contracts/openapi/client.ts`: сгенерированные TypeScript-типы и клиент JSON API.
+- `contracts/openapi/platform.v2.json`: действующий контракт 2.2, 118 операций. Файл из ТЗ без изменений; по нему проверяются запросы и ответы.
+- `contracts/openapi/platform.v1.json`: прежние 66 операций, контракт совместимости.
+- `contracts/openapi/agent.delivery.v1.json`: API поставленного агента для клиента.
+- `contracts/openapi/client.ts`: TypeScript-типы и клиент JSON API, создаются из `platform.v2.json`.
+- `contracts/proto/poligon/tester/v2`, `contracts/proto/poligon/delivery/v2`: вызовы Intelligence, Runner и сервиса бизнес-агентов.
+- `contracts/fixtures/v22`: примеры сообщений 2.2.
 - `contracts/proto/poligon/control/v1/control.proto`: восемь Control RPC.
 - `gen/controlv1`: сгенерированный Go transport.
 - `contracts/schemas`: схемы агента, сценария, ArtifactRef, manifest и assessment.
@@ -57,7 +63,7 @@ go run ./cmd/platform serve
 - `contracts/upstream.lock.json`: точные опубликованные контракты Environment/Intelligence и их Git blob hashes.
 - `contracts/fixtures`: проверяемые transport fixtures; это не результат запуска настоящего агента.
 
-`python3 scripts/contracts.py` обновляет OpenAPI и TypeScript. `make generate` дополнительно требует `protoc`, `protoc-gen-go` и `protoc-gen-go-grpc`. Для входа, скачивания и SSE использовать browser navigation/EventSource: универсальный JSON-клиент не обрабатывает эти потоки.
+`python3 scripts/contracts.py` обновляет OpenAPI и TypeScript. `make generate` дополнительно требует `protoc`, `protoc-gen-go` и `protoc-gen-go-grpc`. Для перенаправлений OIDC и скачивания используйте навигацию браузера, для SSE — EventSource.
 
 План передаётся в `runtime_plan_json` как JSON bytes. Hash вычисляется по JCS/RFC 8785, а не по форматированию JSON из PostgreSQL. `evaluation_definition_json` и её hash содержат назначенный evaluator для manual/retry jobs; исходный план при переоценке не меняется.
 
@@ -67,18 +73,61 @@ go run ./cmd/platform serve
 
 Platform поддерживает три варианта входа. Для собственных аккаунтов и регистрации задайте `AUTH_MODE=password` и оставьте `OIDC_ISSUER` пустым. Для OIDC оставьте `AUTH_MODE` пустым и задайте issuer, client ID и при необходимости client secret. Сервер реализует code flow с PKCE и проверяет state, nonce, issuer, audience, подпись и сроки токена. Вход разработчика доступен при `APP_ENV=local` с пустыми `AUTH_MODE` и `OIDC_ISSUER`.
 
-В режиме паролей:
+### Регистрация, профиль и восстановление
 
-| Запрос | Тело | Ответ |
+Для писем укажите `SMTP_ADDR` (хост и порт провайдера), `SMTP_MODE` (`tls`
+для implicit TLS либо `starttls` для обязательного STARTTLS), `SMTP_FROM`
+(например, `poligon@decisionx.ru`) и при необходимости пару
+`SMTP_USERNAME` / `SMTP_PASSWORD`. Храните реальные данные SMTP в окружении
+процесса или в закрытом `.env`. Адрес получателя может быть в другом домене.
+
+Все пути ниже имеют префикс `/api/v1`.
+
+| Метод и путь | Тело запроса | Результат |
 | --- | --- | --- |
-| `POST /api/v1/auth/register` | `{ "username": "...", "password": "...", "name": "..." }` (`name` необязателен) | `201`, ID и имя, новая cookie-сессия |
-| `POST /api/v1/auth/login` | `{ "username": "...", "password": "..." }` | `200`, ID и имя, новая cookie-сессия |
-| `GET /api/v1/me` | — | Профиль, роли и CSRF-токен текущей сессии |
-| `POST /api/v1/auth/logout` | — | Отзывает текущую сессию |
+| `POST /auth/register` | `email`, `nickname`, `password` | `202` с `challenge_id`, `expires_in` и `resend_after` |
+| `POST /auth/register/verify` | `challenge_id`, `code` | `201`, аккаунт и cookie-сессия |
+| `POST /auth/login` | `email`, `password` | `200`, идентификатор, имя и cookie-сессия |
+| `GET /me` | — | ID, ник, email, статус подтверждения, дата создания, роли в проектах и CSRF текущей сессии |
+| `PATCH /me` | `nickname` | Обновлённый профиль |
+| `POST /me/email` | `email`, `current_password` | `202` с новым `challenge_id` |
+| `POST /me/email/verify` | `challenge_id`, `code` | Подтверждает новый адрес |
+| `POST /auth/password/reset/request` | `email` | `202` с `challenge_id` независимо от наличия аккаунта |
+| `POST /auth/password/reset/confirm` | `challenge_id`, `code`, `new_password` | Устанавливает пароль |
+| `POST /me/password` | `current_password`, `new_password` | Меняет пароль |
+| `DELETE /me` | `current_password` | Удаляет аккаунт и доступ к проектам |
+| `POST /auth/logout` | — | Отзывает текущую сессию |
 
-Вход и регистрация принимают `application/json` и требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`. CSRF-токен до первого входа не нужен. При размещении UI на одном адресе используйте `credentials: 'same-origin'`, затем читайте `/me` и передавайте `X-CSRF-Token` для записи. `GET /auth/login` в режиме паролей отвечает `405`. Логин сохраняется в нижнем регистре и уникален без учёта регистра. Пароли длиной 15–128 символов хранятся как Argon2id-дайджесты с отдельной случайной солью. Регистрация возвращает `409 USERNAME_UNAVAILABLE` для занятого логина, вход — `401 INVALID_CREDENTIALS` для неизвестного логина или неверного пароля. Регистрация создаёт только аккаунт и сессию. Пользователь создаёт проект через `POST /api/v1/projects` или получает доступ от владельца.
+До ввода кода регистрации аккаунт и сессия отсутствуют. Код — строка из
+восьми цифр, включая возможный начальный ноль. Он действует 10 минут,
+принимается один раз и допускает пять попыток. Для повторной отправки
+вызовите исходный метод через минуту и сохраните новый `challenge_id`.
+После пяти писем одного назначения на один адрес действует часовой лимит.
+Если SMTP не настроен, API отправки отвечает `503 EMAIL_UNAVAILABLE`.
+Ответ `202` подтверждает приём запроса. Ошибки доставки появляются в
+журнале Platform с указанием назначения письма.
 
-Один аккаунт может одновременно работать с разных устройств. Каждому входу выдаётся отдельная сессия, выход отзывает только её. Сессии разработчика, выданные до включения режима паролей, не дают доступ в этом режиме. Таблица аккаунтов и сессий общая для экземпляров Platform с той же PostgreSQL. Ограничение запросов паролей действует на экземпляр: 20 регистраций и 60 входов с одного адреса в минуту, не более двух операций с паролями одновременно. За Nginx с loopback-привязкой `HTTP_ADDR` задайте `AUTH_TRUST_PROXY=true` и перезаписывайте `X-Real-IP` директивой `proxy_set_header X-Real-IP $remote_addr;`. Размещайте API за HTTPS, кроме локальной проверки на loopback. Перед обновлением бинарника запустите `platform migrate` новой версией. Миграция 2 добавляет хранение паролей без удаления существующих пользователей или проектов.
+POST и PATCH принимают JSON, как и DELETE профиля. Передавайте `Origin`,
+совпадающий с `PUBLIC_ORIGIN`. Для защищённых изменений дополнительно
+нужен `X-CSRF-Token` из `GET /me` и cookie-сессия. При размещении UI и API
+на одном адресе используйте `credentials: 'same-origin'`.
+`GET /auth/login` в режиме паролей отвечает `405`.
+
+Код при регистрации подтверждает владение адресом. После подтверждения вход
+работает по почте и паролю. Адрес нормализуется в нижний регистр, длина
+пароля составляет 15–128 символов. Старые аккаунты сохраняют UUID, проекты
+и вход с телом `{ "username": "...", "password": "..." }`, пока пользователь
+не подтвердит почту через `/me/email` и `/me/email/verify`. Для таких аккаунтов
+`email`, `created_at` или оба поля могут быть `null`.
+Смена адреса, смена и сброс пароля завершают все сессии. Для удаления
+последнего владельца общего проекта сначала назначьте ещё одного владельца.
+Данные проектов и история прогонов сохраняются. Личные проекты удалённого
+аккаунта становятся недоступны.
+
+Перед выкладкой примените `platform migrate` новым бинарником. Миграция 3
+обновляет существующую PostgreSQL с сохранением аккаунтов. За Nginx
+с loopback-привязкой `HTTP_ADDR` задайте `AUTH_TRUST_PROXY=true` и перезаписывайте
+`X-Real-IP` директивой `proxy_set_header X-Real-IP $remote_addr;`.
 
 ```sh
 docker compose --profile oidc up -d keycloak
@@ -86,7 +135,7 @@ docker compose --profile oidc up -d keycloak
 
 Для Go-процесса на хосте: `OIDC_ISSUER=http://localhost:8081/realms/poligon`, `OIDC_CLIENT_ID=poligon-platform`, пустой `OIDC_CLIENT_SECRET`. Импортирован local-only пользователь `developer` с паролем `local-development-only`. Для контейнерного OIDC issuer должен разрешаться одинаково из браузера и контейнера; настроить общий DNS/reverse proxy. Профиль Compose предназначен для локальной разработки.
 
-Cookie-сессия непрозрачная, срок 8 часов; в БД только hash. Cookie HttpOnly и SameSite=Lax. Nginx и приложения за HTTPS используют Secure cookie. Изменяющие запросы требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`, и `X-CSRF-Token` из `/me`. Logout отзывает серверную сессию и закрывает SSE при следующей проверке доступа. Email не используется как ключ пользователя.
+Cookie-сессия непрозрачная, срок 8 часов; в БД только hash. Cookie HttpOnly и SameSite=Lax. Nginx и приложения за HTTPS используют Secure cookie. Изменяющие запросы требуют `Origin`, совпадающий с `PUBLIC_ORIGIN`, и `X-CSRF-Token` из `/me`. Logout отзывает серверную сессию и закрывает SSE при следующей проверке доступа. Проекты и сессии ссылаются на постоянный UUID пользователя.
 
 Роли: owner управляет участниками и credentials, editor редактирует версии и запускает испытания, viewer читает. Последнего owner удалить или понизить нельзя. Чужие ресурсы отвечают 404.
 

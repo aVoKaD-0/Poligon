@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the committed OpenAPI contract and its TypeScript transport client."""
+"""Generate the v1 compatibility OpenAPI and the TypeScript client.
+
+The client is built from platform.v2.json, the agreed 2.2 contract. That file is taken from
+the specification as is and is never generated here.
+"""
 import json
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,7 +47,7 @@ schemas['Session'] = obj({'id':U,'project_id':U,'run_id':U,'scenario_version_id'
 schemas['Evaluation'] = obj({'id':U,'session_id':U,'attempt_no':N,'evaluation_group_id':U,'purpose':enum('primary','manual'),'retry_index':N,'current':B,'evaluator_version_id':U,'status':enum('queued','running','completed','failed','cancelled'),'cancel_requested':B,'lease_expiry':nullable(T),'deadline':nullable(T),'assessment_ref':nullable(ref('ArtifactRef')),'assessment':nullable(J),'error':nullable(J),'created_at':T})
 schemas['EvaluationInput'] = obj({'evaluator_version_id':U})
 schemas['EvaluationAccepted'] = obj({'evaluation_id':U,'evaluation_group_id':U,'purpose':enum('manual'),'status':enum('queued')})
-schemas['Profile'] = obj({'id':U,'name':S,'csrf_token':S,'session_expires_at':T,'project_roles':arr(obj({'project_id':U,'role':enum('owner','editor','viewer')}))})
+schemas['Profile'] = obj({'id':U,'name':S,'nickname':S,'email':nullable({'type':'string','format':'email'}),'email_verified':B,'created_at':nullable(T),'csrf_token':S,'session_expires_at':T,'project_roles':arr(obj({'project_id':U,'role':enum('owner','editor','viewer')}))})
 schemas['Report'] = obj({'run':ref('Run'),'sessions':arr(J),'assertion_counts':{'type':'object','additionalProperties':N},'pass_rate':obj({'passed':N,'denominator':N,'excluded':N,'inconclusive':N}),'usage':J,'artifact_refs':arr(J)})
 schemas['Comparison'] = obj({'baseline_run_id':U,'candidate_run_id':U,'items':arr(obj({'case':S,'baseline':nullable(J),'candidate':nullable(J),'change':enum('unchanged','missing','excluded','improved','regressed')}))})
 schemas['SessionEventsPage'] = obj({'items':arr(J),'next_cursor':nullable(S),'attempt_no':N,'completeness':J})
@@ -72,20 +76,42 @@ route('get','/auth/login','login',status=302);route('get','/auth/callback','call
 for p in ['/api/v1/auth/login','/api/v1/auth/callback']:paths[p]['get']['security']=[]
 paths['/api/v1/auth/login']['get']['description']='Browser navigation for OIDC or local developer authentication. Use POST in password mode.'
 paths['/api/v1/auth/login']['get']['responses']['405']={'description':'Password mode requires POST.', 'content':{'application/json':{'schema':ref('APIError')}}}
-schemas['PasswordLoginInput']=obj({'username':S,'password':{'type':'string','format':'password','minLength':15,'maxLength':128}})
-schemas['PasswordRegisterInput']=obj({**schemas['PasswordLoginInput']['properties'],'name':{'type':'string','minLength':1,'maxLength':80}},['username','password'])
+email = {'type':'string','format':'email','maxLength':254}
+password = {'type':'string','format':'password','minLength':15,'maxLength':128}
+nickname = {'type':'string','minLength':1,'maxLength':80}
+proof = {'challenge_id':U,'code':{'type':'string','pattern':'^[0-9]{8}$'}}
+schemas['PasswordLoginInput']={'oneOf':[obj({'email':email,'password':password}),obj({'username':S,'password':password})]}
+schemas['PasswordRegisterInput']=obj({'email':email,'password':password,'nickname':nickname})
+schemas['EmailProof']=obj(proof)
+schemas['EmailChallenge']=obj({'challenge_id':U,'expires_in':N,'resend_after':N})
+schemas['PasswordResetRequest']=obj({'email':email})
+schemas['PasswordResetInput']=obj({**proof,'new_password':password})
+schemas['PasswordChangeInput']=obj({'current_password':password,'new_password':password})
+schemas['ProfilePatch']=obj({'nickname':nickname})
+schemas['ProfileEmailInput']=obj({'email':email,'current_password':password})
+schemas['DeleteProfileInput']=obj({'current_password':password})
 schemas['PasswordSession']=obj({'id':U,'name':S})
-for operation,path,request,status in [
-    ('loginWithPassword','/auth/login','PasswordLoginInput',200),
-    ('registerWithPassword','/auth/register','PasswordRegisterInput',201),
+schemas['AccountAction']=obj({'ok':B})
+for operation,path,request,response,status,description in [
+    ('loginWithPassword','/auth/login','PasswordLoginInput','PasswordSession',200,'Use email and password. Legacy accounts can use username until they verify an email.'),
+    ('registerWithPassword','/auth/register','PasswordRegisterInput','EmailChallenge',202,'Request an email code. Account creation happens on successful verification.'),
+    ('verifyRegistration','/auth/register/verify','EmailProof','PasswordSession',201,'Confirm the email code, create the account and start a cookie session.'),
+    ('requestPasswordReset','/auth/password/reset/request','PasswordResetRequest','EmailChallenge',202,'Request a recovery code. Acceptance does not indicate whether an account exists.'),
+    ('resetPassword','/auth/password/reset/confirm','PasswordResetInput','AccountAction',200,'Set a new password with the email code and revoke all sessions.'),
 ]:
-    route('post',path,operation,'PasswordSession',request,status,
-          description='Available in AUTH_MODE=password. Uses a matching Origin and issues a new cookie session. Read /me for the CSRF token.')
+    route('post',path,operation,response,request,status,description=description)
     op=paths['/api/v1'+path]['post']
     op['security']=[]
     op['parameters']=[parameter('Origin','header',S,True)]
-    op['responses'][str(status)]['headers']={'Set-Cookie':{'schema':S,'description':'Session and CSRF cookies (separate Set-Cookie fields).'}}
-route('post','/auth/logout','logout',J);route('get','/me','getProfile','Profile')
+    if response == 'PasswordSession':
+        op['responses'][str(status)]['headers']={'Set-Cookie':{'schema':S,'description':'Session and CSRF cookies (separate Set-Cookie fields).'}}
+route('post','/auth/logout','logout',J)
+route('get','/me','getProfile','Profile')
+route('patch','/me','updateProfile','Profile','ProfilePatch')
+route('delete','/me','deleteProfile','AccountAction','DeleteProfileInput',description='Delete the account and revoke its sessions. Shared projects require another owner.')
+route('post','/me/password','changePassword','AccountAction','PasswordChangeInput',description='Change the password and revoke all sessions.')
+route('post','/me/email','requestProfileEmail','EmailChallenge','ProfileEmailInput',status=202)
+route('post','/me/email/verify','verifyProfileEmail','AccountAction','EmailProof',description='Verify the new email and revoke all sessions.')
 route('get','/projects','listProjects','ProjectPage',page=True);route('post','/projects','createProject','Project','ProjectInput',201)
 route('get',P,'getProject','Project');route('patch',P,'updateProject','Project','ProjectInput',etag=True)
 route('get',P+'/members','listMembers','MemberPage',page=True);route('post',P+'/members','addMember',J,'MemberInput')
@@ -115,9 +141,16 @@ route('get',P+'/comparisons','compareRuns','Comparison',params=[parameter('basel
 schemas['RunInput']['examples']=[{'agent_version_id':'b0000000-0000-4000-8000-000000000001','scenario_version_ids':['b0000000-0000-4000-8000-000000000002'],'evaluator_version_id':'a0000000-0000-4000-8000-000000000003','repeats':1,'seed':42,'concurrency':5}]
 api={'openapi':'3.1.0','info':{'title':'Poligon Platform API','version':'1.0.0','description':'Backend 1. Draft definitions may be incomplete; publication validates the full definition. Cookies are opaque BFF sessions.'},'servers':[{'url':'/'}],'paths':paths,'components':{'securitySchemes':{'sessionCookie':{'type':'apiKey','in':'cookie','name':'poligon_session'}},'schemas':schemas}}
 (ROOT/'contracts/openapi/platform.v1.json').write_text(json.dumps(api,ensure_ascii=False,indent=2)+'\n')
+target=json.loads((ROOT/'contracts/openapi/platform.v2.json').read_text())
 def ts(sch):
     if '$ref' in sch:return sch['$ref'].split('/')[-1]
-    if 'anyOf' in sch:return ' | '.join(ts(x) for x in sch['anyOf'])
+    if 'anyOf' in sch or 'oneOf' in sch:return ' | '.join(ts(x) for x in sch.get('anyOf', sch.get('oneOf')))
+    if 'allOf' in sch:
+        # if/then branches add runtime rules only; TypeScript gets the plain shape.
+        parts=[ts(x) for x in sch['allOf'] if 'if' not in x]
+        own={k:v for k,v in sch.items() if k!='allOf'}
+        if 'properties' in own or not parts:parts.append(ts(own))
+        return ' & '.join('('+x+')' for x in parts) if len(parts)>1 else parts[0]
     if 'enum' in sch:return ' | '.join(json.dumps(x) for x in sch['enum'])
     if 'const' in sch:return json.dumps(sch['const'])
     t=sch.get('type');
@@ -132,16 +165,18 @@ def ts(sch):
         return '{ '+ '; '.join(fields)+' }'
     return 'unknown'
 lines=['// Generated by scripts/contracts.py. Do not edit.']
-for name,s in schemas.items():lines.append('export type '+name+' = '+ts(s)+';')
+for name,s in target['components']['schemas'].items():lines.append('export type '+name+' = '+ts(s)+';')
 lines += ['export type Operations = {']
-for p,ops in paths.items():
+for p,ops in target['paths'].items():
     for m,op in ops.items():
         if not any(k.startswith('2') and 'application/json' in v.get('content',{}) for k,v in op['responses'].items()): continue
         request=op.get('requestBody',{}).get('content',{}).get('application/json',{}).get('schema',{})
-        response=next((r.get('content',{}).get('application/json',{}).get('schema',{}) for k,r in op['responses'].items() if k.startswith('2')), {})
-        pathparams=[x['name'] for x in op['parameters'] if x['in']=='path']
+        # One operation can have several successful answers, for example 200 or 202 on login.
+        answers=[r['content']['application/json']['schema'] for k,r in op['responses'].items() if k.startswith('2') and 'application/json' in r.get('content',{})]
+        response=answers[0] if len(answers)==1 else {'oneOf':answers}
+        pathparams=[x['name'] for x in op.get('parameters',[]) if x['in']=='path']
         lines.append('  '+op['operationId']+': { request: '+ts(request)+'; response: '+ts(response)+'; path: '+ts(obj({x:S for x in pathparams}))+' };')
-lines += ['};', 'export class PlatformError extends Error { constructor(public status: number, public body: APIError) { super(body.error.message); } }',
+lines += ['};', 'export class PlatformError extends Error { constructor(public status: number, public body: ApiFailure) { super(body.error.message); } }',
 '''export async function platformRequest<K extends keyof Operations>(operation: K, options: { path: Operations[K]['path']; body?: Operations[K]['request']; csrfToken?: string; idempotencyKey?: string; etag?: string; query?: Record<string, string>; signal?: AbortSignal }): Promise<Operations[K]['response']> {
   const spec = routes[operation];
   let path: string = spec.path;
@@ -153,8 +188,8 @@ lines += ['};', 'export class PlatformError extends Error { constructor(public s
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
   if (options.etag) headers['If-Match'] = options.etag;
   const response = await fetch(path, {method: spec.method, credentials: 'same-origin', headers, body: options.body === undefined ? undefined : JSON.stringify(options.body), signal: options.signal});
-  if (!response.ok) throw new PlatformError(response.status, await response.json() as APIError);
+  if (!response.ok) throw new PlatformError(response.status, await response.json() as ApiFailure);
   return await response.json() as Operations[K]['response'];
-}''', 'const routes = '+json.dumps({op['operationId']:{'method':m.upper(),'path':p} for p,ops in paths.items() for m,op in ops.items() if any(k.startswith('2') and 'application/json' in v.get('content',{}) for k,v in op['responses'].items())},ensure_ascii=False,indent=2)+' as const;']
+}''', 'const routes = '+json.dumps({op['operationId']:{'method':m.upper(),'path':p} for p,ops in target['paths'].items() for m,op in ops.items() if any(k.startswith('2') and 'application/json' in v.get('content',{}) for k,v in op['responses'].items())},ensure_ascii=False,indent=2)+' as const;']
 (ROOT/'contracts/openapi/client.ts').write_text('\n'.join(lines)+'\n')
 print(f'Generated {len(paths)} paths, {sum(len(x) for x in paths.values())} operations, {len(schemas)} schemas')
