@@ -14,9 +14,10 @@ type CreateOrderRequest struct {
 
 // UpdateOrderRequest is the payload to reschedule or update address/details.
 type UpdateOrderRequest struct {
-	Address    *string `json:"address,omitempty"`
-	Date       *string `json:"date,omitempty"`
-	TimeWindow *string `json:"time_window,omitempty"`
-	SlotID     *string `json:"slot_id,omitempty"`
-	Notes      *string `json:"notes,omitempty"`
+	ExpectedVersion *int64  `json:"expected_version,omitempty"`
+	Address         *string `json:"address,omitempty"`
+	Date            *string `json:"date,omitempty"`
+	TimeWindow      *string `json:"time_window,omitempty"`
+	SlotID          *string `json:"slot_id,omitempty"`
+	Notes           *string `json:"notes,omitempty"`
 }

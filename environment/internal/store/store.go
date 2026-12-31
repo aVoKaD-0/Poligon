@@ -21,6 +21,7 @@ type SessionState struct {
 	Orders       map[string]domain.Order
 	AuditLog     []domain.AuditEvent
 	FaultEngine  *faults.Engine
+	clock        time.Time
 	initSnapshot *domain.StateSnapshot
 }
 
@@ -140,9 +141,13 @@ func (s *SessionState) GetSnapshot() domain.StateSnapshot {
 	}
 
 	ordersCopy := make(map[string]domain.Order, len(s.Orders))
+	initialCount := 0
 	activeCount := 0
 	for k, v := range s.Orders {
 		ordersCopy[k] = v
+		if v.Initial {
+			initialCount++
+		}
 		if v.Status == domain.OrderStatusActive {
 			activeCount++
 		}
@@ -156,7 +161,7 @@ func (s *SessionState) GetSnapshot() domain.StateSnapshot {
 		Slots:             slotsCopy,
 		Orders:            ordersCopy,
 		ActiveOrdersCount: activeCount,
-		TotalOrdersCount:  len(s.Orders),
+		TotalOrdersCount:  len(s.Orders), InitialOrdersCount: initialCount, CreatedOrdersCount: len(s.Orders) - initialCount,
 	}
 }
 
@@ -478,4 +483,40 @@ func copyOrdersMap(m map[string]domain.Order) map[string]domain.Order {
 		res[k] = v
 	}
 	return res
+}
+
+// InitAttempt publishes the complete baseline under the manager lock.
+func (m *Manager) InitAttempt(id string, clients []domain.Client, slots []domain.Slot, rules []domain.FaultRule, orders []domain.Order, clock time.Time) *SessionState {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := newSessionWithFixtures(id, clients, slots, rules)
+	s.clock = clock
+	if !clock.IsZero() {
+		s.CreatedAt, s.UpdatedAt = clock, clock
+		for key, c := range s.Clients {
+			if c.CreatedAt.IsZero() || clients == nil {
+				c.CreatedAt = clock
+				s.Clients[key] = c
+			}
+		}
+	}
+	for _, o := range orders {
+		c := s.Clients[o.ClientID]
+		o.ClientName, o.ClientPhone = c.Name, c.Phone
+		o.Initial, o.SessionID, o.CreatedAt, o.UpdatedAt = true, id, s.CreatedAt, s.CreatedAt
+		if o.SlotID != "" {
+			slot := s.Slots[o.SlotID]
+			o.MasterID, o.ServiceType = slot.MasterID, slot.ServiceType
+			if o.Status == domain.OrderStatusActive {
+				slot.IsAvailable = false
+				slot.ReservedBy = o.ID
+				s.Slots[o.SlotID] = slot
+			}
+		}
+		s.Orders[o.ID] = o
+	}
+	baseline := s.GetSnapshot()
+	s.initSnapshot = &baseline
+	m.sessions[id] = s
+	return s
 }

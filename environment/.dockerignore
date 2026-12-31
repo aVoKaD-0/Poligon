@@ -13,3 +13,4 @@
 !pkg/**
 **/*_test.go
 **/.env*
+.attempts/

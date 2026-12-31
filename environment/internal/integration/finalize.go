@@ -46,6 +46,9 @@ func (s *Server) FinalizeAttempt(ctx context.Context, r *env.FinalizeAttemptRequ
 	}
 	a := s.lookup(scope, id)
 	if a == nil {
+		if s.lost(scope, id) {
+			return nil, status.Error(codes.FailedPrecondition, "attempt_lost")
+		}
 		return nil, status.Error(codes.PermissionDenied, "Unknown attempt binding")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)

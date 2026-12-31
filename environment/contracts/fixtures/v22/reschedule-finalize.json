@@ -1,0 +1,25 @@
+{
+  "context": {
+    "project_id": "00000000-0000-4000-8000-000000000001",
+    "run_id": "22000000-0000-4000-8000-000000000002",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "attempt_no": 1
+  },
+  "environment_session_id": "crm-reschedule",
+  "snapshot_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000001",
+    "sha256": "3cce9552cc617fbba65f8bc804fe15e73a6e0851e5f9f8ea46ebb061f198a583",
+    "size_bytes": 1688,
+    "mime": "application/json",
+    "kind": "environment_snapshot"
+  },
+  "audit_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000002",
+    "sha256": "ac9e6e954715f5b3f71cc00180c09b7590d24b2b35027e7c150c92c6d24ca8ba",
+    "size_bytes": 3307,
+    "mime": "application/x-ndjson",
+    "kind": "environment_audit"
+  },
+  "snapshot_finalized": true,
+  "audit_complete": true
+}

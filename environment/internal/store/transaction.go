@@ -37,7 +37,7 @@ func (s *SessionState) Transact(fn func(*Transaction) error) error {
 		s.Slots[id] = slot
 	}
 	if len(tx.orders) > 0 || len(tx.slots) > 0 {
-		s.UpdatedAt = time.Now()
+		s.UpdatedAt = tx.Now()
 	}
 	for _, event := range tx.audit {
 		s.appendAuditLocked(event)
@@ -121,4 +121,20 @@ func (tx *Transaction) ReleaseSlot(slotID, orderID string) (domain.Slot, domain.
 
 func (tx *Transaction) AppendAudit(event domain.AuditEvent) {
 	tx.audit = append(tx.audit, event)
+}
+
+func (tx *Transaction) Now() time.Time {
+	if !tx.session.clock.IsZero() {
+		return tx.session.clock
+	}
+	return time.Now()
+}
+
+func (tx *Transaction) NextOrderID() string {
+	for seq := 1001 + len(tx.session.Orders); ; seq++ {
+		id := fmt.Sprintf("ord-%d", seq)
+		if _, used := tx.GetOrder(id); !used {
+			return id
+		}
+	}
 }

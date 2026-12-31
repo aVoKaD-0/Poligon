@@ -1,0 +1,25 @@
+{
+  "context": {
+    "project_id": "00000000-0000-4000-8000-000000000001",
+    "run_id": "22000000-0000-4000-8000-000000000001",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "attempt_no": 1
+  },
+  "environment_session_id": "crm-change-address",
+  "snapshot_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000001",
+    "sha256": "025fb8d0a0a4c4f1bcd3a23b536a2a928690903cbbd9b8789201513ef7a7c957",
+    "size_bytes": 1700,
+    "mime": "application/json",
+    "kind": "environment_snapshot"
+  },
+  "audit_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000002",
+    "sha256": "c410a4e3bc6c15a20a924261eab4bba13eff7a819b815d424868e573e6d04b8c",
+    "size_bytes": 2194,
+    "mime": "application/x-ndjson",
+    "kind": "environment_audit"
+  },
+  "snapshot_finalized": true,
+  "audit_complete": true
+}

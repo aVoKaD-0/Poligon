@@ -1,0 +1,25 @@
+{
+  "context": {
+    "project_id": "00000000-0000-4000-8000-000000000001",
+    "run_id": "22000000-0000-4000-8000-000000000003",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "attempt_no": 1
+  },
+  "environment_session_id": "crm-cancel",
+  "snapshot_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000001",
+    "sha256": "00a851972dc9eb6f1fc0089bb66f0923ed10e255c23b97f83c3b578628587c87",
+    "size_bytes": 1647,
+    "mime": "application/json",
+    "kind": "environment_snapshot"
+  },
+  "audit_ref": {
+    "artifact_id": "00000000-0000-4000-8000-000000000002",
+    "sha256": "9f405d591e23183afec04bfd4bbaa223fbc9d048f139b5436555bc6f1c4f9ebe",
+    "size_bytes": 2633,
+    "mime": "application/x-ndjson",
+    "kind": "environment_audit"
+  },
+  "snapshot_finalized": true,
+  "audit_complete": true
+}

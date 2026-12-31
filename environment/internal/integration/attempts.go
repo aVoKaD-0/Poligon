@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"regexp"
 	"sync"
+	"time"
 
 	pb "poligon/environment/gen/controlv1"
 	env "poligon/environment/gen/environmentv1"
@@ -42,29 +43,18 @@ func scopeOf(c *pb.ExecutionContext) Scope {
 }
 
 type initial struct {
+	Orders  json.RawMessage `json:"orders,omitempty"`
+	seed    []api.Order
+	clock   time.Time
 	Clients []api.Client `json:"clients"`
 	Slots   []api.Slot   `json:"slots"`
 }
 
-func (f initial) validate() error {
-	seen := make(map[string]bool)
-	for _, c := range f.Clients {
-		if c.ID == "" || seen[c.ID] {
-			return fmt.Errorf("clients require unique nonempty ids")
-		}
-		seen[c.ID] = true
-	}
-	clear(seen)
-	for _, s := range f.Slots {
-		if s.ID == "" || seen[s.ID] {
-			return fmt.Errorf("slots require unique nonempty ids")
-		}
-		seen[s.ID] = true
-	}
-	return nil
-}
-
 type opening struct {
+	Clock     string `json:"virtual_clock,omitempty"`
+	Zone      string `json:"business_timezone,omitempty"`
+	Actor     string `json:"actor_customer_ref,omitempty"`
+	Purpose   string `json:"purpose,omitempty"`
 	Context   Scope  `json:"context"`
 	SessionID string `json:"session_id"`
 	initial
@@ -97,6 +87,9 @@ func authorized(header, token string) bool {
 }
 
 type attempt struct {
+	actor       string
+	probe       bool
+	replay      transportCache
 	scope       Scope
 	state       *store.SessionState
 	fingerprint [32]byte
@@ -142,6 +135,7 @@ func (a *attempt) seal() <-chan struct{} {
 }
 
 type Server struct {
+	ledger string
 	env.UnimplementedEnvironmentServiceServer
 	manager          *store.Manager
 	runner, platform string
@@ -173,6 +167,14 @@ func (s *Server) lookup(scope Scope, id string) *attempt {
 }
 
 func (s *Server) open(req opening) (*attempt, int) {
+	// Normalize object key order for repeat openings.
+	if req.Orders != nil {
+		var rows []map[string]any
+		if json.Unmarshal(req.Orders, &rows) != nil {
+			return nil, 400
+		}
+		req.Orders, _ = json.Marshal(rows)
+	}
 	data, err := json.Marshal(req)
 	if err != nil {
 		return nil, http.StatusBadRequest
@@ -189,9 +191,14 @@ func (s *Server) open(req opening) (*attempt, int) {
 	if s.byID[req.SessionID] != nil {
 		return nil, http.StatusConflict
 	}
+	if code := s.claimStatus(req.Context, req.SessionID); code != 0 {
+		return nil, code
+	}
 	a := &attempt{
 		scope:       req.Context,
-		state:       s.manager.InitSession(req.SessionID, req.Clients, req.Slots, req.Rules),
+		actor:       req.Actor,
+		probe:       req.Purpose == "probe",
+		state:       s.manager.InitAttempt(req.SessionID, req.Clients, req.Slots, req.Rules, req.seed, req.clock),
 		fingerprint: sum,
 		drained:     make(chan struct{}),
 		publishing:  make(chan struct{}, 1),
@@ -220,10 +227,14 @@ func (s *Server) HTTP(h *handler.Handler) http.Handler {
 			}
 			a := s.lookup(scope, id)
 			if a == nil {
+				if s.lost(scope, id) {
+					h.WriteError(w, 410, "attempt_lost", "Start a new attempt")
+					return
+				}
 				h.WriteError(w, 403, "scope_mismatch", "Unknown attempt binding")
 				return
 			}
-			if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			if a.actor == "" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 				next(w, r)
 				return
 			}
@@ -232,7 +243,7 @@ func (s *Server) HTTP(h *handler.Handler) http.Handler {
 				return
 			}
 			defer a.leave()
-			next(w, r)
+			a.dispatch(h, next, w, r)
 		}
 	}
 	mux := http.NewServeMux()
@@ -252,8 +263,13 @@ func (s *Server) HTTP(h *handler.Handler) http.Handler {
 			h.WriteError(w, 400, "invalid_scope", "Invalid execution context or CRM id")
 			return
 		}
-		if err := req.initial.validate(); err != nil {
-			h.WriteError(w, 400, "invalid_fixture", err.Error())
+		if req.Purpose != "" && req.Purpose != "test" && req.Purpose != "probe" || req.Purpose == "probe" && req.Actor == "" {
+			h.WriteError(w, 400, "invalid_policy", "probe requires actor_customer_ref and valid purpose")
+			return
+		}
+		if err := req.prepare(req.Clock, req.Zone, req.Actor); err != nil {
+			p := err.(problem)
+			h.WriteJSON(w, 400, map[string]string{"error": p.code, "path": p.path, "message": p.Error()})
 			return
 		}
 		if err := validateRules(req.Rules); err != nil {
@@ -262,6 +278,14 @@ func (s *Server) HTTP(h *handler.Handler) http.Handler {
 		}
 		a, status := s.open(req)
 		if a == nil {
+			if status == 410 {
+				h.WriteError(w, status, "attempt_lost", "Start a new attempt")
+				return
+			}
+			if status == 503 {
+				h.WriteError(w, status, "ledger_unavailable", "Failed to persist binding")
+				return
+			}
 			h.WriteError(w, status, "opening_conflict", "Scope or CRM id already bound with different inputs")
 			return
 		}

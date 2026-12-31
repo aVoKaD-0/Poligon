@@ -1,0 +1,27 @@
+{
+  "errors": [],
+  "faults": [
+    "timeout_before_save",
+    "timeout_after_save",
+    "delay",
+    "conflict",
+    "server_error",
+    "rate_limit"
+  ],
+  "initial_orders": true,
+  "schema_hashes": {
+    "finalization": "df3d501bef6ae95140fdbf724ceca8fc77d00d676995a3d84aae3796889101e2",
+    "initial_orders": "f1799f26768dbb6e4ba6c55fed28821df5af7d97099be7d9c34d1d979a227b82"
+  },
+  "supported": true,
+  "tools": [
+    "list_clients",
+    "get_client",
+    "search_slots",
+    "list_orders",
+    "get_order",
+    "create_order",
+    "update_order",
+    "cancel_order"
+  ]
+}

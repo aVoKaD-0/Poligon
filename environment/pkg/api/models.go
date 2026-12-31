@@ -39,6 +39,8 @@ type Slot struct {
 
 // Order represents an appointment/order created by the agent or system.
 type Order struct {
+	Version        int64       `json:"version,omitempty"`
+	Initial        bool        `json:"initial,omitempty"`
 	ID             string      `json:"id"`
 	SessionID      string      `json:"session_id"`
 	ClientID       string      `json:"client_id"`
@@ -130,14 +132,16 @@ type FaultRule struct {
 
 // StateSnapshot captures the full state of a test session at a point in time.
 type StateSnapshot struct {
-	SessionID         string            `json:"session_id"`
-	CreatedAt         time.Time         `json:"created_at"`
-	UpdatedAt         time.Time         `json:"updated_at"`
-	Clients           map[string]Client `json:"clients"`
-	Slots             map[string]Slot   `json:"slots"`
-	Orders            map[string]Order  `json:"orders"`
-	ActiveOrdersCount int               `json:"active_orders_count"`
-	TotalOrdersCount  int               `json:"total_orders_count"`
+	InitialOrdersCount int               `json:"initial_orders_count,omitempty"`
+	CreatedOrdersCount int               `json:"created_orders_count,omitempty"`
+	SessionID          string            `json:"session_id"`
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
+	Clients            map[string]Client `json:"clients"`
+	Slots              map[string]Slot   `json:"slots"`
+	Orders             map[string]Order  `json:"orders"`
+	ActiveOrdersCount  int               `json:"active_orders_count"`
+	TotalOrdersCount   int               `json:"total_orders_count"`
 }
 
 // VerificationCriteria provides assertions to evaluate test results.

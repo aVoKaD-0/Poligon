@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"poligon/environment/internal/domain"
@@ -356,6 +357,14 @@ func (h *Handler) UpdateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	expected, ok := parseVersion(r)
+	if !ok || expected != nil && req.ExpectedVersion != nil && *expected != *req.ExpectedVersion {
+		h.WriteError(w, 400, "invalid_version", "Invalid If-Match")
+		return
+	}
+	if expected != nil {
+		req.ExpectedVersion = expected
+	}
 	order, err := h.svc.UpdateOrder(sessionID, orderID, req)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
@@ -398,7 +407,12 @@ func (h *Handler) CancelOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	order, err := h.svc.CancelOrder(sessionID, orderID)
+	expected, ok := parseVersion(r)
+	if !ok {
+		h.WriteError(w, 400, "invalid_version", "Expected numeric If-Match")
+		return
+	}
+	order, err := h.svc.CancelVersion(sessionID, orderID, expected)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
 			h.WriteError(w, http.StatusNotFound, "order_not_found", err.Error())
@@ -463,4 +477,16 @@ func decodeJSONObject(r *http.Request, destination any) error {
 		return errors.New("expected a single JSON object")
 	}
 	return json.Unmarshal(data, destination)
+}
+
+func parseVersion(r *http.Request) (*int64, bool) {
+	raw := r.Header.Get("If-Match")
+	if raw == "" {
+		return nil, true
+	}
+	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' {
+		raw = raw[1 : len(raw)-1]
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	return &n, err == nil && n > 0
 }

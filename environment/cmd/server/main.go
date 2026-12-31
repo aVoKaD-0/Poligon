@@ -57,6 +57,9 @@ func run(ctx context.Context, port string) error {
 		}
 		defer conn.Close()
 		s := integration.New(manager, runner, platform, pb.NewControlServiceClient(conn), token)
+		if err := s.EnableLedger(setting("ENVIRONMENT_LEDGER_DIR", "./.attempts")); err != nil {
+			return err
+		}
 		httpHandler = s.HTTP(h)
 		rpc = s.GRPC()
 		l, err := net.Listen("tcp", setting("ENVIRONMENT_GRPC_ADDR", "127.0.0.1:9091"))

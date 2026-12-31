@@ -46,7 +46,7 @@ ID в session-prefixed пути и параметре `session_id`, если о�
 
 | Метод | Кто вызывает | Что проверяет или возвращает Environment |
 |---|---|---|
-| `ValidateTemplate` | Platform | Принимает полный scenario через Struct, проверяет свою часть definition. Возвращает `errors` с path/code/message и `warnings`. Проверяются версия, текстовая модальность, форма clients/slots, уникальность ID и поддержка fault_rules. Начальные orders отклоняются. |
+| `ValidateTemplate` | Platform | Принимает полный scenario через Struct, проверяет свою часть definition. Возвращает `errors` с path/code/message и `warnings`. Проверяются версия, текстовая модальность, форма clients/slots, уникальность ID и поддержка fault_rules. Старый каталог отклоняет orders. Для нового см. [Environment 2.2](environment-2.2.md). |
 | `GetCapabilities` | Platform | Проверяет kind/version_id/modality и вложенный scenario. Возвращает supported, ошибки и SHA-256 опубликованной схемы финализации. |
 | `FinalizeAttempt` | Runner | Принимает context и environment_session_id под сервисным токеном Runner. Возвращает тот же context/id, два ArtifactRef и оба флага полноты после регистрации. |
 
@@ -56,7 +56,7 @@ ID в session-prefixed пути и параметре `session_id`, если о�
 
 Каждый артефакт проходит PrepareArtifactUpload → подписанный PUT → RegisterArtifact. Оба запроса в Control выполняются от producer `environment`. Проверяются вид, MIME, UUID, размер и SHA в ответе. Ошибка сети или хранилища возвращается как ошибка RPC. Повтор использует замороженные байты, старый upload_id и метаданные незавершённой регистрации. Истечение execution lease проверяет Platform. Повтор успешно завершённого RPC читает сохранённые refs. Один вызов Finalize ограничен 30 секундами и deadline вызывающего сервиса.
 
-CRM, привязки попыток и промежуточные данные повтора хранятся в памяти процесса. При его перезапуске Runner должен обрабатывать потерю активной сессии как сбой исполнения. Зарегистрированные объекты сохраняются в Platform и хранилище.
+CRM и промежуточные данные повтора хранятся в памяти процесса. Хеши привязок сохраняются на диске (см. [Environment 2.2](environment-2.2.md)). При его перезапуске Runner должен обрабатывать потерю активной сессии как сбой исполнения. Зарегистрированные объекты сохраняются в Platform и хранилище.
 
 ## Контракты, примеры и проверки
 

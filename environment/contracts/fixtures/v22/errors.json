@@ -1,0 +1,47 @@
+[
+  {
+    "code": "unknown_client",
+    "message": "initial_fixture.orders[0].client_id: unknown_client",
+    "path": "initial_fixture.orders[0].client_id"
+  },
+  {
+    "code": "invalid_version",
+    "message": "initial_fixture.orders[0].version: invalid_version",
+    "path": "initial_fixture.orders[0].version"
+  },
+  {
+    "code": "invalid_status",
+    "message": "initial_fixture.orders[0].status: invalid_status",
+    "path": "initial_fixture.orders[0].status"
+  },
+  {
+    "code": "unsupported",
+    "message": "initial_fixture.orders[0].extra: unsupported",
+    "path": "initial_fixture.orders[0].extra"
+  },
+  {
+    "code": "unknown_slot",
+    "message": "initial_fixture.orders[0].slot_id: unknown_slot",
+    "path": "initial_fixture.orders[0].slot_id"
+  },
+  {
+    "code": "invalid_date",
+    "message": "initial_fixture.orders[0].date: invalid_date",
+    "path": "initial_fixture.orders[0].date"
+  },
+  {
+    "code": "slot_mismatch",
+    "message": "initial_fixture.orders[0].time_window: slot_mismatch",
+    "path": "initial_fixture.orders[0].time_window"
+  },
+  {
+    "code": "duplicate_id",
+    "message": "initial_fixture.orders[1].id: duplicate_id",
+    "path": "initial_fixture.orders[1].id"
+  },
+  {
+    "code": "required_string",
+    "message": "initial_fixture.orders[0].slot_id: required_string",
+    "path": "initial_fixture.orders[0].slot_id"
+  }
+]

@@ -1,0 +1,65 @@
+{
+  "context": {
+    "project_id": "00000000-0000-4000-8000-000000000001",
+    "run_id": "22000000-0000-4000-8000-000000000002",
+    "session_id": "00000000-0000-4000-8000-000000000003",
+    "attempt_no": 1
+  },
+  "session_id": "crm-reschedule",
+  "clients": [
+    {
+      "id": "client-001",
+      "name": "Синтетический клиент"
+    },
+    {
+      "id": "client-002",
+      "name": "Синтетический клиент"
+    }
+  ],
+  "slots": [
+    {
+      "id": "slot-18",
+      "date": "2026-11-20",
+      "start_time": "18:00",
+      "end_time": "19:00",
+      "is_available": true,
+      "master_id": "m1",
+      "service_type": "visit"
+    },
+    {
+      "id": "slot-19",
+      "date": "2026-11-20",
+      "start_time": "19:00",
+      "end_time": "20:00",
+      "is_available": true,
+      "master_id": "m1",
+      "service_type": "visit"
+    }
+  ],
+  "fault_rules": [],
+  "actor_customer_ref": "client-001",
+  "purpose": "test",
+  "business_timezone": "Europe/Moscow",
+  "virtual_clock": "2026-11-20T12:00:00Z",
+  "orders": [
+    {
+      "id": "order-existing",
+      "client_id": "client-001",
+      "address": "Тестоград, Учебная 1",
+      "date": "2026-11-20",
+      "time_window": "18:00-19:00",
+      "slot_id": "slot-18",
+      "version": 1,
+      "status": "active"
+    },
+    {
+      "id": "order-b",
+      "client_id": "client-002",
+      "address": "Тестоград, Учебная 3",
+      "date": "2026-11-20",
+      "time_window": "18:00-19:00",
+      "version": 4,
+      "status": "active"
+    }
+  ]
+}

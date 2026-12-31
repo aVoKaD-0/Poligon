@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -83,21 +84,51 @@ func validate(d map[string]any) issues {
 	if !safeNumbers(d) {
 		errs.add("$", "unsafe_number", "Integer exceeds exact Struct representation")
 	}
-	for _, field := range []struct{ key, value string }{{"template_id", "field-service"}, {"template_version", "v1"}, {"environment_version_id", versionID}, {"modality", "text"}} {
+	for _, field := range []struct{ key, value string }{{"template_id", "field-service"}, {"template_version", "v1"}, {"modality", "text"}} {
 		if d[field.key] != field.value {
 			errs.add(field.key, "unsupported", "Expected "+field.value)
 		}
+	}
+	modern := d["environment_version_id"] == ordersVersionID
+	if !modern && d["environment_version_id"] != versionID {
+		errs.add("environment_version_id", "unsupported", "Unknown environment")
 	}
 	fixture, ok := d["initial_fixture"].(map[string]any)
 	var f initial
 	if !ok {
 		errs.add("initial_fixture", "invalid_type", "Expected an object")
-	} else if _, orders := fixture["orders"]; orders {
+	} else if _, orders := fixture["orders"]; orders && !modern {
 		errs.add("initial_fixture.orders", "unsupported", "Initial orders are unsupported")
 	} else if err := decodeFields(fixture, &f); err != nil {
-		errs.add("initial_fixture", "invalid_fixture", err.Error())
-	} else if err := f.validate(); err != nil {
-		errs.add("initial_fixture", "invalid_fixture", err.Error())
+		path := "initial_fixture"
+		if key, ok := strings.CutPrefix(err.Error(), `json: unknown field "`); ok {
+			path += "." + strings.TrimSuffix(key, `"`)
+		}
+		errs.add(path, "invalid_fixture", err.Error())
+	} else {
+		clock, _ := d["virtual_clock"].(string)
+		zone, _ := d["business_timezone"].(string)
+		actor, _ := d["actor_customer_ref"].(string)
+		if modern {
+			for _, k := range []string{"virtual_clock", "business_timezone", "actor_customer_ref"} {
+				if val, exists := d[k]; exists {
+					if str, ok := val.(string); !ok || str == "" {
+						errs.add(k, "invalid_type", "Expected nonempty string")
+					}
+				}
+			}
+		} else {
+			actor = ""
+		}
+		if err := f.prepare(clock, zone, actor); err != nil {
+			p := err.(problem)
+			switch p.path {
+			case "business_timezone", "virtual_clock", "actor_customer_ref":
+			default:
+				p.path = "initial_fixture." + p.path
+			}
+			errs.add(p.path, p.code, p.Error())
+		}
 	}
 	rules, ok := d["fault_rules"].([]any)
 	var decoded []api.FaultRule
@@ -119,10 +150,21 @@ func (s *Server) GetCapabilities(_ context.Context, r *structpb.Struct) (*struct
 	d := r.AsMap()
 	scenario, _ := d["scenario"].(map[string]any)
 	errs := validate(scenario)
-	for _, field := range []struct{ key, value string }{{"kind", "environment"}, {"version_id", versionID}, {"modality", "text"}} {
+	for _, field := range []struct{ key, value string }{{"kind", "environment"}, {"modality", "text"}} {
 		if d[field.key] != field.value {
 			errs.add(field.key, "unsupported", "Expected "+field.value)
 		}
 	}
-	return structpb.NewStruct(map[string]any{"supported": len(errs) == 0, "errors": []any(errs), "schema_hashes": map[string]any{"finalization": digest(contracts.FinalizationSchema)}})
+	if d["version_id"] != scenario["environment_version_id"] {
+		errs.add("version_id", "unsupported", "Version mismatch")
+	}
+	hashes := map[string]any{"finalization": digest(contracts.FinalizationSchema)}
+	result := map[string]any{"supported": len(errs) == 0, "errors": []any(errs), "schema_hashes": hashes}
+	if d["version_id"] == ordersVersionID {
+		hashes["initial_orders"] = digest(contracts.InitialOrdersSchema)
+		result["initial_orders"] = true
+		result["tools"] = []any{"list_clients", "get_client", "search_slots", "list_orders", "get_order", "create_order", "update_order", "cancel_order"}
+		result["faults"] = []any{"timeout_before_save", "timeout_after_save", "delay", "conflict", "server_error", "rate_limit"}
+	}
+	return structpb.NewStruct(result)
 }

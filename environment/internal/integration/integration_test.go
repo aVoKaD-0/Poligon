@@ -139,6 +139,7 @@ func TestValidationRPC(t *testing.T) {
 }
 
 type registry struct {
+	scope Scope
 	pb.UnimplementedControlServiceServer
 	mu       sync.Mutex
 	url      string
@@ -150,7 +151,7 @@ type registry struct {
 func (r *registry) PrepareArtifactUpload(ctx context.Context, req *pb.ArtifactRequest) (*pb.ArtifactResponse, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if strings.Join(metadata.ValueFromIncomingContext(ctx, "authorization"), "") != "Bearer control" || req.Producer != "environment" || scopeOf(req.Context) != testScope {
+	if strings.Join(metadata.ValueFromIncomingContext(ctx, "authorization"), "") != "Bearer control" || req.Producer != "environment" || scopeOf(req.Context) != r.scope {
 		return nil, status.Error(codes.PermissionDenied, "scope or identity")
 	}
 	if _, exists := r.prepared[req.Kind]; exists {
@@ -187,7 +188,7 @@ func eventually(t *testing.T, f func() bool) {
 }
 func TestAttemptLifecycle(t *testing.T) {
 	failUpload := true
-	reg := &registry{prepared: map[string]*pb.ArtifactRequest{}, bytes: map[string][]byte{}}
+	reg := &registry{scope: testScope, prepared: map[string]*pb.ArtifactRequest{}, bytes: map[string][]byte{}}
 	objectStore := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, err := io.ReadAll(r.Body)
 		if err != nil || r.Method != "PUT" || r.Header.Get("X-Test-Signed") != "required" {

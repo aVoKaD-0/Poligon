@@ -3,8 +3,6 @@ package service
 import (
 	"errors"
 	"fmt"
-	"sync/atomic"
-	"time"
 
 	"poligon/environment/internal/domain"
 	"poligon/environment/internal/store"
@@ -17,8 +15,6 @@ var (
 	ErrBadRequest     = errors.New("invalid request parameters")
 	ErrOrderCancelled = errors.New("order is already cancelled")
 )
-
-var orderSeq uint64 = 1000
 
 // Service provides CRM business operations with session isolation and audit trail.
 type Service struct {
@@ -139,9 +135,8 @@ func createOrder(tx *store.Transaction, sessionID string, req CreateOrderRequest
 		req.ServiceType = slot.ServiceType
 	}
 
-	seq := atomic.AddUint64(&orderSeq, 1)
-	orderID := fmt.Sprintf("ord-%d", seq)
-	now := time.Now()
+	orderID := tx.NextOrderID()
+	now := tx.Now()
 
 	serviceType := req.ServiceType
 	if serviceType == "" {
@@ -149,6 +144,7 @@ func createOrder(tx *store.Transaction, sessionID string, req CreateOrderRequest
 	}
 
 	order := domain.Order{
+		Version:        1,
 		ID:             orderID,
 		SessionID:      sessionID,
 		ClientID:       req.ClientID,
@@ -216,6 +212,9 @@ func updateOrder(tx *store.Transaction, orderID string, req UpdateOrderRequest) 
 	if !ok {
 		return domain.Order{}, ErrNotFound
 	}
+	if req.ExpectedVersion != nil && order.Version != *req.ExpectedVersion {
+		return domain.Order{}, ErrConflict
+	}
 	if order.Status == domain.OrderStatusCancelled {
 		return domain.Order{}, fmt.Errorf("%w: cannot update cancelled order", ErrConflict)
 	}
@@ -282,7 +281,8 @@ func updateOrder(tx *store.Transaction, orderID string, req UpdateOrderRequest) 
 		}
 	}
 
-	order.UpdatedAt = time.Now()
+	order.Version++
+	order.UpdatedAt = tx.Now()
 	tx.SaveOrder(order)
 
 	tx.AppendAudit(domain.AuditEvent{
@@ -301,9 +301,15 @@ func updateOrder(tx *store.Transaction, orderID string, req UpdateOrderRequest) 
 }
 
 // CancelOrder cancels an active order and frees any associated slot.
-func (s *Service) CancelOrder(sessionID, orderID string) (order domain.Order, err error) {
+func (s *Service) CancelOrder(sessionID, orderID string) (domain.Order, error) {
+	return s.CancelVersion(sessionID, orderID, nil)
+}
+func (s *Service) CancelVersion(sessionID, orderID string, expected *int64) (order domain.Order, err error) {
 	sess := s.manager.GetOrCreate(sessionID)
 	err = sess.Transact(func(tx *store.Transaction) error {
+		if old, ok := tx.GetOrder(orderID); ok && expected != nil && old.Version != *expected {
+			return ErrConflict
+		}
 		order, err = cancelOrder(tx, orderID)
 		return err
 	})
@@ -321,7 +327,8 @@ func cancelOrder(tx *store.Transaction, orderID string) (domain.Order, error) {
 
 	beforeState := order
 	order.Status = domain.OrderStatusCancelled
-	order.UpdatedAt = time.Now()
+	order.Version++
+	order.UpdatedAt = tx.Now()
 
 	// Release slot
 	if order.SlotID != "" {
