@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "type": "evaluation.cancelled.v1",
+  "producer": "intelligence",
+  "message_id": "20000000-0000-4000-8000-000000000029",
+  "producer_event_id": "20000000-0000-4000-8000-000000000029",
+  "project_id": "20000000-0000-4000-8000-000000000001",
+  "run_id": "20000000-0000-4000-8000-000000000002",
+  "session_id": "20000000-0000-4000-8000-000000000003",
+  "attempt_no": 1,
+  "occurred_at": "2026-11-20T12:00:00Z",
+  "correlation_id": "20000000-0000-4000-8000-000000000002",
+  "causation_id": null,
+  "traceparent": "",
+  "payload": {
+    "evaluation_id": "20000000-0000-4000-8000-000000000007"
+  }
+}

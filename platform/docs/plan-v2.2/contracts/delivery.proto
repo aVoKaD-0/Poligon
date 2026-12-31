@@ -1,0 +1,28 @@
+syntax = "proto3";
+package poligon.delivery.v2;
+option go_package = "github.com/poligon/platform/gen/deliveryv2";
+
+// Platform calls Runner. Configuration is ConnectionInput, output ConnectionCheck.
+service ConnectionService { rpc Check(Call) returns (Reply); }
+// Platform calls the hosted agent manager. See integration document for type mapping.
+service DeliveryService {
+  rpc Build(Call) returns (Reply);
+  rpc Provision(Call) returns (Reply);
+  rpc Revoke(Call) returns (Reply);
+}
+message Call {
+  string project_id = 1;
+  string operation_id = 2;
+  string object_id = 3;
+  bytes input_json = 4;
+  string input_sha256 = 5;
+  int64 deadline_unix_ms = 6;
+  bytes ephemeral_credential = 7; // transport-only, never persisted
+}
+message Reply {
+  string project_id = 1;
+  string operation_id = 2;
+  string object_id = 3;
+  bytes output_json = 4;
+  string output_sha256 = 5;
+}

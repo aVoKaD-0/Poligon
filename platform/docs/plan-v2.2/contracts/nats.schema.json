@@ -1,0 +1,1240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.execute.v1"
+        },
+        "producer": {
+          "const": "platform"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "dispatch_id",
+            "runtime_plan_ref",
+            "runtime_plan_sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "dispatch_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "runtime_plan_ref": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "runtime_plan_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "evaluation.execute.v1"
+        },
+        "producer": {
+          "const": "platform"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "evaluation_id",
+            "manifest_ref",
+            "manifest_sha256",
+            "evaluator_version_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "evaluation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "manifest_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "size_bytes": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "mime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "const": "execution_manifest"
+                }
+              },
+              "required": [
+                "artifact_id",
+                "sha256",
+                "size_bytes",
+                "mime",
+                "kind"
+              ]
+            },
+            "manifest_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "evaluator_version_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.started.v1"
+        },
+        "producer": {
+          "const": "runner"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "session_seq",
+            "worker_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "session_seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "worker_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.progress.v1"
+        },
+        "producer": {
+          "const": "runner"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "project_id",
+            "run_id",
+            "session_id",
+            "attempt_no",
+            "schema_version",
+            "producer_event_id",
+            "session_seq",
+            "event_kind",
+            "occurred_at",
+            "payload"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "project_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "run_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "session_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "attempt_no": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "schema_version": {
+              "const": 1
+            },
+            "producer_event_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "session_seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "event_kind": {
+              "type": "string",
+              "minLength": 1
+            },
+            "occurred_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "payload": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.executed.v1"
+        },
+        "producer": {
+          "const": "runner"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "session_seq",
+            "termination_reason",
+            "manifest_ref",
+            "manifest_sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "session_seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "termination_reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "manifest_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "size_bytes": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "mime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "const": "execution_manifest"
+                }
+              },
+              "required": [
+                "artifact_id",
+                "sha256",
+                "size_bytes",
+                "mime",
+                "kind"
+              ]
+            },
+            "manifest_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "artifact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "size_bytes": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "mime": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "enum": [
+                      "conversation",
+                      "tool_calls",
+                      "environment_snapshot",
+                      "environment_audit",
+                      "execution_manifest",
+                      "audio_track",
+                      "audio_alignment",
+                      "assessment",
+                      "diagnostics"
+                    ]
+                  }
+                },
+                "required": [
+                  "artifact_id",
+                  "sha256",
+                  "size_bytes",
+                  "mime",
+                  "kind"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 100
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.failed.v1"
+        },
+        "producer": {
+          "const": "runner"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "session_seq",
+            "termination_reason",
+            "error_code",
+            "retryable"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "session_seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "termination_reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "error_code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "artifact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "size_bytes": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "mime": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "enum": [
+                      "conversation",
+                      "tool_calls",
+                      "environment_snapshot",
+                      "environment_audit",
+                      "execution_manifest",
+                      "audio_track",
+                      "audio_alignment",
+                      "assessment",
+                      "diagnostics"
+                    ]
+                  }
+                },
+                "required": [
+                  "artifact_id",
+                  "sha256",
+                  "size_bytes",
+                  "mime",
+                  "kind"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 100
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "session.cancelled.v1"
+        },
+        "producer": {
+          "const": "runner"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "session_seq",
+            "termination_reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "session_seq": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "termination_reason": {
+              "const": "cancelled"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "artifact_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "size_bytes": {
+                    "type": "string",
+                    "pattern": "^[0-9]+$"
+                  },
+                  "mime": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "enum": [
+                      "conversation",
+                      "tool_calls",
+                      "environment_snapshot",
+                      "environment_audit",
+                      "execution_manifest",
+                      "audio_track",
+                      "audio_alignment",
+                      "assessment",
+                      "diagnostics"
+                    ]
+                  }
+                },
+                "required": [
+                  "artifact_id",
+                  "sha256",
+                  "size_bytes",
+                  "mime",
+                  "kind"
+                ]
+              },
+              "minItems": 0,
+              "maxItems": 100
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "evaluation.completed.v1"
+        },
+        "producer": {
+          "const": "intelligence"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "evaluation_id",
+            "assessment_ref",
+            "assessment_sha256",
+            "verdict"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "evaluation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "assessment_ref": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "size_bytes": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "mime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "const": "assessment"
+                }
+              },
+              "required": [
+                "artifact_id",
+                "sha256",
+                "size_bytes",
+                "mime",
+                "kind"
+              ]
+            },
+            "assessment_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "fail",
+                "inconclusive"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "evaluation.failed.v1"
+        },
+        "producer": {
+          "const": "intelligence"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "evaluation_id",
+            "error_code",
+            "retryable"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "evaluation_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "error_code": {
+              "type": "string",
+              "minLength": 1
+            },
+            "retryable": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "type",
+        "producer",
+        "message_id",
+        "producer_event_id",
+        "project_id",
+        "run_id",
+        "session_id",
+        "attempt_no",
+        "occurred_at",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "type": {
+          "const": "evaluation.cancelled.v1"
+        },
+        "producer": {
+          "const": "intelligence"
+        },
+        "message_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "producer_event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "project_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "run_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attempt_no": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "traceparent": {
+          "type": "string"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "causation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "evaluation_id"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "evaluation_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "open",
+            "close"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "session_id",
+        "action",
+        "reply"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "const": "exchange"
+        },
+        "reply": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {
+            "messages": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "tool_calls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "arguments"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "arguments": {
+                    "type": "object"
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "minItems": 0,
+              "maxItems": 16
+            },
+            "finished": {
+              "type": "boolean"
+            },
+            "cost_minor": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует."
+            }
+          },
+          "anyOf": [
+            {
+              "required": [
+                "messages"
+              ],
+              "properties": {
+                "messages": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "tool_calls"
+              ],
+              "properties": {
+                "tool_calls": {
+                  "minItems": 1
+                }
+              }
+            },
+            {
+              "required": [
+                "finished"
+              ],
+              "properties": {
+                "finished": {
+                  "const": true
+                }
+              }
+            }
+          ],
+          "if": {
+            "required": [
+              "finished"
+            ],
+            "properties": {
+              "finished": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "tool_calls": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "plan_id": "20000000-0000-4000-8000-000000000041",
+  "revision": 3,
+  "approval_id": "20000000-0000-4000-8000-000000000043",
+  "purpose": "probe",
+  "allowed_tools": [
+    "list_orders"
+  ],
+  "deadline": "2026-11-20T12:01:00Z",
+  "cost_ceiling_minor": 0
+}

@@ -1,0 +1,36 @@
+syntax = "proto3";
+package poligon.tester.v2;
+option go_package = "github.com/poligon/platform/gen/testerv2";
+
+// Platform is the sole caller. Payloads are UTF-8 JSON, see platform.target.json.
+// RPC X accepts XInput and returns XOutput. Same project/job and bytes on retry.
+service TesterService {
+  rpc AnalyzeBrief(Task) returns (Result);
+  rpc ProposeProbes(Task) returns (Result);
+  rpc RefineProfile(Task) returns (Result);
+  rpc GeneratePlan(Task) returns (Result);
+  rpc ValidatePlan(Task) returns (Result);
+  rpc ExplainFindings(Task) returns (Result);
+  rpc Cancel(JobKey) returns (Cancellation);
+}
+message JobKey { string project_id = 1; string job_id = 2; }
+message Task {
+  JobKey key = 1;
+  string input_sha256 = 2;
+  bytes input_json = 3;
+  string trace_id = 4;
+  int64 deadline_unix_ms = 5;
+  uint64 max_cost_minor = 6; // RUB, zero means free operations only
+  bool allow_external_model = 7; // default false, must match owner consent
+}
+message Result {
+  JobKey key = 1;
+  string input_sha256 = 2;
+  bytes output_json = 3;
+  string output_sha256 = 4;
+  uint64 spent_minor = 5;
+}
+message Cancellation {
+  JobKey key = 1;
+  bool accepted = 2;
+}

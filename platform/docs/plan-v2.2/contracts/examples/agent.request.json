@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "session_id": "test-01",
+  "action": "exchange",
+  "input": {
+    "message": "Проверьте мои заявки"
+  }
+}

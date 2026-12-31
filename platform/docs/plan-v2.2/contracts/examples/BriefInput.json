@@ -1,0 +1,16 @@
+{
+  "goal": "После повторной просьбы нужна одна заявка",
+  "language": "ru",
+  "allowed": [
+    "create_order",
+    "list_orders"
+  ],
+  "forbidden": [
+    "cancel_order"
+  ],
+  "success": [
+    "Одна новая заявка"
+  ],
+  "sources": [],
+  "agent_version_id": "20000000-0000-4000-8000-000000000009"
+}

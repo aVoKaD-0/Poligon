@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "client_id",
+      "address",
+      "date",
+      "time_window",
+      "status",
+      "version"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "client_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "address": {
+        "type": "string",
+        "minLength": 1
+      },
+      "date": {
+        "type": "string",
+        "format": "date"
+      },
+      "time_window": {
+        "type": "string",
+        "minLength": 1
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "active",
+          "cancelled"
+        ]
+      },
+      "version": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "slot_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "minItems": 0,
+  "maxItems": 100
+}
