@@ -23,3 +23,22 @@
 .mesh22 { width:29%; margin-inline:auto }
 @media(max-width:700px){.mesh22{display:none}.v22 .hero-content{max-width:100%}.v22 nav.actions22{gap:6px}.v22 nav a{padding:7px}.header-inner{flex-wrap:wrap}.header-account{overflow-wrap:anywhere;flex-wrap:wrap}}
 
+.demo-banner { padding:9px var(--gutter); background:#15332f; text-align:center; font-size:.875rem; color:#b5eee0 }
+.v22 .card22 > article { display:grid; gap:10px; min-width:0 }
+.v22 .card22 > article > fieldset { margin-block:8px }
+.v22 .card22 summary { color:var(--accent); font-weight:500 }
+.v22 .card22 small { font-size:.84rem }
+.v22 .card22 .amber { color:var(--defect) }
+.v22 .card22 .mint { color:var(--accent) }
+.v22 .hero { background:radial-gradient(ellipse at 86% 30%,#193e3a 0,transparent 56%),#101e21 }
+.v22 nav.actions22 { gap:8px; border-bottom:1px solid var(--border); padding-block-end:18px }
+.v22 .grid22 > *, .v22 label, .v22 .actions22>* { min-width:0; max-width:100% }
+.v22 .primary { text-align:center; white-space:normal }
+@media(max-width:600px){
+  .v22 .actions22>.primary { width:100% }
+  .v22 .hero-content { padding:22px }
+  .v22 .card22 { gap:14px }
+  .v22 button, .v22 nav a { min-height:42px }
+  .v22 .actions22 { gap:8px }
+  .v22 label input, .v22 label textarea, .v22 label select { font-size:1rem }
+}

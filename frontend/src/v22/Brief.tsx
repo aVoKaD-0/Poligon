@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useProject, useAction, useRead, query, go } from './hooks'
+import { useProject, useAction, useRead, query, go, demo } from './hooks'
 import { budget, ref, split } from './client'
 import { Actions, Field, Check, Status, Details } from './ui'
 import type { BriefRecord, BriefInput, SourceFragment } from './platform'
@@ -45,7 +45,7 @@ function Editor({record,refresh}:{record?:BriefRecord;refresh:()=>void}){
     if (!valid || frozen || task.conflict && remote) return
     const body={...v,allowed:split(v.allowed.join('\n')),forbidden:split(v.forbidden.join('\n')),success:split(v.success.join('\n'))}
     const result=current?await api('replaceBrief',{ids:[current.id],revision:current.revision,body}):await api('createBrief',{body})
-    save(result); set(result.content); history.replaceState(null,'',base+'/brief?id='+result.id)
+    save(result); set(result.content); if(!demo)history.replaceState(null,'',base+'/brief?id='+result.id)
     notify('Черновик сохранён · v'+result.revision)
     if(submit){
       const submitted=await api('submitBrief',{ids:[result.id],revision:result.revision})
@@ -61,6 +61,10 @@ function Editor({record,refresh}:{record?:BriefRecord;refresh:()=>void}){
     <div className="actions22">{steps.map((s,i)=><button key={s} aria-pressed={i===page} onClick={()=>step(i)}>{i+1}. {s}</button>)}</div>
     <fieldset disabled={frozen}>
       {page===0 && <>
+        {demo && !frozen && <div className="actions22">
+          <button onClick={()=>update({goal:'Иногда после зависания бот создаёт две заявки.',forbidden:[],allowed:['create_order','list_orders'],success:['В CRM остаётся одна заявка']})}>Пример с дублем</button>
+          <button onClick={()=>update({goal:'Только чтение. Покажите список заявок.',forbidden:['create_order'],allowed:['list_orders'],success:['Новых заявок нет']})}>Только чтение</button>
+        </div>}
         {field('goal','Как работает процесс, кто клиент и что должен делать агент? *',true)}
         {field('current_problem','Какая ошибка возникает сейчас? Приведите пример.',true)}
         <div className="grid22">{field('language','Язык *')}{field('channel','Канал общения')}{field('region','Регион')}{field('timezone','Часовой пояс')}</div>
@@ -96,7 +100,7 @@ function Editor({record,refresh}:{record?:BriefRecord;refresh:()=>void}){
         <p>Разрешено · {v.allowed.join(', ')||'Нужно уточнить'}</p><p>Запрещено · {v.forbidden.join(', ')||'Нужно уточнить'}</p>
         <p>Критерии · {v.success.join(', ')||'Нужно уточнить'}</p>
         <Details label={'Все поля и материалы ('+v.sources.length+')'} value={v}/>
-        <Check value={!!v.external_model_consent} change={x=>update({external_model_consent:x})}>Разрешаю передачу выбранных данных внешней модели</Check>
+        {!demo && <Check value={!!v.external_model_consent} change={x=>update({external_model_consent:x})}>Разрешаю передачу выбранных данных внешней модели</Check>}
       </>}
     </fieldset>
     {!valid && <small>Заполните цель и язык. Добавьте или очистите текст предпросмотра.</small>}

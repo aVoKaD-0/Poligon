@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useProject, useRead, useAction, query, go } from './hooks'
+import { useProject, useRead, useAction, query, go, demo } from './hooks'
 import { money } from './client'
 import { Actions, Status, Field, Details } from './ui'
 import type { RoleInput, Sale } from './platform'
@@ -29,10 +29,10 @@ export function Projects(){
       {projects.data?.filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).map(p=>
         <a className="row22" key={p.id} href={p.archived?'/projects/'+p.id+'/settings':open(p.id)}>{p.name}<span>{p.archived?'В архиве':'Открыть →'}</span></a>)}
     </section>
-    <form className="card22" onSubmit={e=>{e.preventDefault();void task.run(async()=>go(open((await api('createProject',{body:{name:name.trim()}})).id)))}}>
+    {!demo && <form className="card22" onSubmit={e=>{e.preventDefault();void task.run(async()=>go(open((await api('createProject',{body:{name:name.trim()}})).id)))}}>
       <h2>Новый проект</h2><Field label="Название" value={name} change={title} required/>
       <Actions task={task}><button className="primary" disabled={!name.trim()}>Создать проект</button></Actions>
-    </form></div>
+    </form>}</div>
   </>
 }
 

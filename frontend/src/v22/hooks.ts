@@ -6,8 +6,14 @@ export const Context = createContext<{api:Api; user?:Profile; project:string; ba
   api:client(),project:'',base:'',owner:false,edit:false
 })
 export const useProject = () => useContext(Context)
-export const query = (key:string) => new URLSearchParams(location.search).get(key) || ''
-export const go = (path:string) => location.assign(path)
+export const demo = import.meta.env.MODE==='offline'
+export const route = () => demo ? new URL(location.hash.slice(1)||'/', 'https://demo.invalid') : location
+export const query = (key:string) => new URLSearchParams(route().search).get(key) || ''
+export const go = (path:string) => {
+  if (!demo) return location.assign(path)
+  if (location.hash==='#'+path) window.dispatchEvent(new Event('hashchange'))
+  else location.hash=path
+}
 export const message = (error:unknown) => error instanceof Error ? error.message : 'Запрос не выполнен'
 
 export function useRead<T>(load:(signal:AbortSignal)=>Promise<T>, key = '', poll?:(value:T)=>number) {

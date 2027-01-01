@@ -14,12 +14,15 @@ export function Job({id}:{id:string}){
   const job=useRead(signal=>api('getTesterJob',{ids:[id],signal}),id,j=>active(j)?(++count.current<4?2000:5000):0)
   const j=job.data
   const out=j?.output
+  const params=new URLSearchParams()
+  for (const k of ['baseline','plan']) if(query(k))params.set(k,query(k))
+  const extra=params.size?'&'+params.toString():''
   const next=out && j && ({
     AnalyzeBrief:'/questions?profile_id='+out.id+'&revision='+out.revision,
     RefineProfile:'/questions?profile_id='+out.id+'&revision='+out.revision,
     GeneratePlan:'/plans/'+out.id,ProposeProbes:'/plans/'+out.id,
-    ValidatePlan:'/plans/'+(j.target_id||query('plan'))+'?review='+out.id,
-    ExplainFindings:'/runs/'+(j.target_id||query('run'))+'?summary='+out.id
+    ValidatePlan:'/plans/'+(j.target_id||query('plan'))+'?review='+out.id+extra,
+    ExplainFindings:'/runs/'+(j.target_id||query('run'))+'?summary='+out.id+extra
   })[j.operation]
   return <section className="card22"><Status request={job}/>
     {j && <><h2>{operations[j.operation]} · {states[j.state]}</h2><p>Расходы · {money(j.spent_minor)}</p>
