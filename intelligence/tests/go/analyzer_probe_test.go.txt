@@ -67,6 +67,16 @@ func TestTesterContract(t *testing.T) {
 	if len(updated["questions"].([]any)) != 1 || updated["questions"].([]any)[0].(obj)["key"] != "Q-uncertain" {
 		t.Fatal("wrong question resolved")
 	}
+	limits := obj{"currency": "RUB", "max_cost_minor": 10000, "max_turns": 4, "max_calls": 20, "max_sessions": 1, "deadline_seconds": 60}
+	plan := call(client.GeneratePlan, obj{"profile": updated, "capabilities": input["capabilities"], "limits": limits})
+	first := plan["cases"].([]any)[0].(obj)
+	if first["key"] != "CASE-timeout-after-save" || first["state"] != "ready" {
+		t.Fatal("expected timeout scenario")
+	}
+	review := call(client.ValidatePlan, obj{"profile": updated, "capabilities": input["capabilities"], "plan": plan})
+	if review["valid"] != true || len(review["ready"].([]any)) != 1 {
+		t.Fatal("unexpected plan review")
+	}
 	content["goal"] = "Бот только консультирует. Создавать заявки нельзя."
 	restricted := call(client.AnalyzeBrief, input)
 	for _, item := range restricted["requirements"].([]any) {

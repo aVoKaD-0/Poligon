@@ -1,4 +1,4 @@
-"""G0 only: real published Go client, loopback Python server, exact fixture handlers."""
+"""Published Go client against loopback Python fixtures or local analysis and planning."""
 import argparse
 import os
 from pathlib import Path
@@ -44,7 +44,8 @@ def main():
         token = secrets.token_hex()
         if args.analyzer:
             from poligon_intelligence.analyzer import HANDLERS
-            handlers = HANDLERS
+            from poligon_intelligence.planner import HANDLERS as planner_handlers
+            handlers = {**HANDLERS, **planner_handlers}
         else:
             handlers = {m: example(m) for m in METHODS}
         tester = TesterService(token, target / "jobs.db", handlers)
@@ -52,7 +53,7 @@ def main():
         port = server.add_insecure_port("127.0.0.1:0")
         server.start()
         try:
-            print("I1 local analyzer" if args.analyzer else "G0 only: real gRPC transport, fixture responses", flush=True)
+            print("I1/I2 local analyzer and planner" if args.analyzer else "G0 only: real gRPC transport, fixture responses", flush=True)
             subprocess.run(["go", "test", "-count=1", "-v", "-run", "^TestTesterContract$", "./gen/testerv2"],
                            cwd=target, check=True, timeout=240, env=dict(os.environ, GOTOOLCHAIN="local",
                            TESTER_SERVICE_TOKEN=token, TESTER_ENDPOINT=f"127.0.0.1:{port}"))
