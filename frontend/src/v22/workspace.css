@@ -1,0 +1,44 @@
+.v22,.v22 .card22,.v22 form,.v22 fieldset { display:grid; gap:18px; align-content:start; min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.v22 { max-width:1100px; gap:26px }
+.v22 h1 { font-size:clamp(1.9rem,4vw,3rem) }
+.v22 .card22,.v22 .row22 { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:clamp(16px,3vw,30px) }
+.v22 .narrow { width:min(100%,480px); margin:4vh auto }
+.v22 .grid22 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr)); gap:18px; align-items:start }
+.v22 fieldset { border:none; margin:0; padding:0 }
+.v22 [hidden] { display:none }
+.v22 article,.v22 details { padding-block:12px; border-top:1px solid var(--border) }
+.v22 small,.v22 p { color:#b3c2c9 }
+.v22 [role=alert] { color:var(--defect); padding:12px; background:var(--defect-surface); border-radius:8px }
+.v22 input,.v22 select,.v22 textarea { background-color:var(--background); min-width:0; max-width:100% }
+.v22 textarea { resize:vertical; width:100%; border:1px solid var(--border); padding:12px; border-radius:8px; color:inherit; font:inherit }
+.v22 .check,.v22 .actions22,.v22 .row22 { display:flex; flex-wrap:wrap; align-items:center; gap:12px }
+.v22 .row22 { justify-content:space-between; padding:16px }
+.v22 .check { flex-wrap:nowrap }
+.v22 input[type=checkbox] { width:20px; min-height:20px; flex:none; accent-color:var(--accent) }
+.v22 a { text-decoration:none }
+.v22 button:not(.primary),.v22 nav a { border-radius:9px; border:1px solid var(--border); padding:10px 15px; color:var(--text); background:transparent }
+.v22 button:not(:disabled):hover,.v22 button[aria-pressed=true],.v22 nav a[aria-current],.v22 nav a:hover { border-color:var(--accent); color:var(--accent); background:#15302d }
+.v22 button:disabled { opacity:.5; cursor:not-allowed }
+.v22 pre { white-space:pre-wrap; overflow:auto; max-height:380px; font-size:.86rem }
+.mesh22 { width:29%; margin-inline:auto }
+@media(max-width:700px){.mesh22{display:none}.v22 .hero-content{max-width:100%}.v22 nav.actions22{gap:6px}.v22 nav a{padding:7px}.header-inner{flex-wrap:wrap}.header-account{overflow-wrap:anywhere;flex-wrap:wrap}}
+
+.demo-banner { padding:9px var(--gutter); background:#15332f; text-align:center; font-size:.875rem; color:#b5eee0 }
+.v22 .card22 > article { display:grid; gap:10px; min-width:0 }
+.v22 .card22 > article > fieldset { margin-block:8px }
+.v22 .card22 summary { color:var(--accent); font-weight:500 }
+.v22 .card22 small { font-size:.84rem }
+.v22 .card22 .amber { color:var(--defect) }
+.v22 .card22 .mint { color:var(--accent) }
+.v22 .hero { background:radial-gradient(ellipse at 86% 30%,#193e3a 0,transparent 56%),#101e21 }
+.v22 nav.actions22 { gap:8px; border-bottom:1px solid var(--border); padding-block-end:18px }
+.v22 .grid22 > *, .v22 label, .v22 .actions22>* { min-width:0; max-width:100% }
+.v22 .primary { text-align:center; white-space:normal }
+@media(max-width:600px){
+  .v22 .actions22>.primary { width:100% }
+  .v22 .hero-content { padding:22px }
+  .v22 .card22 { gap:14px }
+  .v22 button, .v22 nav a { min-height:42px }
+  .v22 .actions22 { gap:8px }
+  .v22 label input, .v22 label textarea, .v22 label select { font-size:1rem }
+}
