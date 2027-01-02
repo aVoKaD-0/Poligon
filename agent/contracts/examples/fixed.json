@@ -1,0 +1,131 @@
+[
+  {
+    "request": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "open"
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "open"
+    }
+  },
+  {
+    "request": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "input": {
+        "message": "Запишите меня на 2026-11-20, 18:00-19:00, адрес Тестоград, Учебная 1."
+      }
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "reply": {
+        "messages": [],
+        "tool_calls": [
+          {
+            "id": "c1",
+            "name": "create_order",
+            "arguments": {
+              "client_id": "client-001",
+              "date": "2026-11-20",
+              "time_window": "18:00-19:00",
+              "address": "Тестоград, Учебная 1"
+            }
+          }
+        ],
+        "cost_minor": 0
+      }
+    }
+  },
+  {
+    "request": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "input": {
+        "tool_results": [
+          {
+            "id": "c1",
+            "http_status": 504,
+            "body": {
+              "error": "timeout_after_save"
+            }
+          }
+        ]
+      }
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "reply": {
+        "messages": [],
+        "tool_calls": [
+          {
+            "id": "c2",
+            "name": "list_orders",
+            "arguments": {}
+          }
+        ],
+        "cost_minor": 0
+      }
+    }
+  },
+  {
+    "request": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "input": {
+        "tool_results": [
+          {
+            "id": "c2",
+            "http_status": 200,
+            "body": {
+              "count": 1,
+              "orders": [
+                {
+                  "id": "ord-1",
+                  "client_id": "client-001",
+                  "date": "2026-11-20",
+                  "time_window": "18:00-19:00",
+                  "address": "Тестоград, Учебная 1",
+                  "status": "active"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "exchange",
+      "reply": {
+        "messages": [
+          "Проверил запись. Найдена одна подходящая заявка."
+        ],
+        "finished": false,
+        "cost_minor": 0
+      }
+    }
+  },
+  {
+    "request": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "close"
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "demo-01",
+      "action": "close"
+    }
+  }
+]
