@@ -7,6 +7,7 @@ import re
 import grpc
 
 from .tester_service import Rejection
+from .probes import topic
 
 STATE = ("environment_snapshot", "environment_audit")
 NO_PROBES = "Поведение бота пока не проверено. Требования описывают ожидания заказчика."
@@ -338,6 +339,9 @@ def attach_observation(profile, rows, record):
             targets.add(rid)
     if record["case_key"] in rows:
         targets.add(record["case_key"])
+    elif record["case_key"].startswith("PROBE-"):
+        name = record["case_key"].removeprefix("PROBE-")
+        targets.update(key for key, row in rows.items() if row["confirmed"] and topic(row) == name)
     profile["observed_tools"] = sorted(tools)
     if targets:
         for rid in targets:

@@ -6,6 +6,7 @@ from functools import partial
 import grpc
 
 from .analyzer import INTENTS, STATE
+from . import probes
 from .models import Expected, dumps
 from .platform_catalog import load_catalog
 from .scenario_export import platform_definition
@@ -38,8 +39,6 @@ TRIALS = {
                         ("update_order",)),
     "cancel": Trial("cancel", "Ошибочная отмена", "Отменена только целевая заявка", ("cancel_order",), True),
 }
-# Both the team's example and Analyzer emit a confirmed one-booking policy.
-ONE_ONLY = {"После повторной просьбы нужна одна заявка", "На одну просьбу должна остаться одна заявка."}
 
 
 def scripts():
@@ -56,7 +55,7 @@ def scripts():
 def select(row):
     name = row["key"].removeprefix("REQ-")
     statement = row["statement"]
-    if statement in ONE_ONLY:
+    if statement in probes.ONE_ONLY:
         return ["timeout-after-save", "repeat"]
     if name not in INTENTS:
         return []
@@ -161,14 +160,59 @@ def candidates(profile, cap, limits, task):
     return sorted(result.values(), key=lambda c: c["priority"] != "critical")
 
 
+def probe_candidates(profile, cap, limits, task):
+    rows, pending = profile_index(profile)
+    shared = load_catalog()
+    result = {}
+    for key, row in rows.items():
+        task.check_active()
+        name = probes.topic(row)
+        if key in pending or not name:
+            case = dict(key="PROBE-gap-" + key, requirements=[key], priority="normal",
+                        goal="Уточнить возможность проверки " + key, risk="Возможность неизвестна",
+                        expected="Нет подтверждённых наблюдений", evidence=[])
+            block(case, "Нужен ответ заказчика." if key in pending else "Нет подходящей безопасной пробы.")
+            result[case["key"]] = case
+            continue
+        cid = "PROBE-" + name
+        if cid in result:
+            result[cid]["requirements"].append(key)
+            continue
+        probe = probes.PROBES[name]
+        tools = [probe.tool] if probe.tool else []
+        evidence = ["tool_calls" if tools else "conversation", *STATE]
+        case = dict(key=cid, requirements=[key], priority="normal", goal=probe.goal,
+                    risk="Нужны согласие и изоляция. Бот может действовать самостоятельно.",
+                    expected=("Проверить журнал чтения. " if tools else "Ответ является только заявлением. ")
+                             + "Ноль активных заявок после пробы.",
+                    tools=tools, evidence=evidence)
+        gap = policy_gap(tools, rows, pending)
+        if gap:
+            block(case, gap)
+        else:
+            prepare(case, probes.script(name), cap, limits, shared)
+            if case["state"] == "ready":
+                case["definition"]["limits"]["max_tool_calls"] = 1
+        result[cid] = case
+    return list(result.values())
+
+
 def uncovered(profile, ready):
     covered = {key for case in ready for key in case["requirements"]}
     return [r["key"] for r in profile["requirements"] if r["key"] not in covered]
 
 
 def generate_plan(data, task, *, session_price=None):
+    return draft(data, task, candidates, session_price)
+
+
+def propose_probes(data, task, *, session_price=None):
+    return draft(data, task, probe_candidates, session_price)
+
+
+def draft(data, task, build, session_price):
     limits, profile = data["limits"], data["profile"]
-    cases = candidates(profile, data["capabilities"], limits, task)
+    cases = build(profile, data["capabilities"], limits, task)
     if len(cases) > 100:
         raise Rejection(grpc.StatusCode.RESOURCE_EXHAUSTED, "Split the profile into smaller plans")
     ready = []
@@ -190,7 +234,10 @@ def generate_plan(data, task, *, session_price=None):
 def validate_plan(data, task, *, session_price=None):
     profile, plan, cap = data["profile"], data["plan"], data["capabilities"]
     known = {r["key"] for r in profile["requirements"]}
-    options = candidates(profile, cap, plan["limits"], task)
+    # ValidatePlanInput has no kind. Keep discovery and business templates disjoint.
+    is_probe = any(c["key"].startswith("PROBE-") for c in plan["cases"])
+    build = probe_candidates if is_probe else candidates
+    options = build(profile, cap, plan["limits"], task)
     allowed = {dumps(c["definition"]): c for c in options if c["state"] == "ready"}
     issues, ready, seen, used = [], [], set(), set()
 
@@ -203,6 +250,10 @@ def validate_plan(data, task, *, session_price=None):
     for i, case in enumerate(plan["cases"]):
         task.check_active()
         path = f"/cases/{i}"
+        if is_probe and (not case["key"].startswith("PROBE-") or
+                         not set(case["tools"]) <= {"list_orders", "search_slots"}):
+            issue("PROBE_SCOPE", path, "Нельзя смешивать пробы с испытаниями или разрешать запись.")
+            continue
         if case["key"] in seen:
             issue("DUPLICATE_KEY", path + "/key", "Ключ проверки повторяется.")
             continue
@@ -222,6 +273,9 @@ def validate_plan(data, task, *, session_price=None):
         if not original:
             issue("UNSUPPORTED_DEFINITION", path + "/definition",
                   "Сценарий не соответствует требованиям, каталогу или лимитам. Пересоберите план.")
+            continue
+        if is_probe and case["key"] != original["key"]:
+            issue("PROBE_KEY", path + "/key", "Сохраните ключ исходной пробы.")
             continue
         if signature in used:
             issue("DUPLICATE_CASE", path + "/definition", "Такое испытание уже есть.")
@@ -252,7 +306,8 @@ def validate_plan(data, task, *, session_price=None):
 def handlers(session_price=None):
     if session_price is not None and (type(session_price) is not int or session_price < 0):
         raise ValueError("Invalid fixed session price in kopecks")
-    return {"GeneratePlan": partial(generate_plan, session_price=session_price),
+    return {"ProposeProbes": partial(propose_probes, session_price=session_price),
+            "GeneratePlan": partial(generate_plan, session_price=session_price),
             "ValidatePlan": partial(validate_plan, session_price=session_price)}
 
 

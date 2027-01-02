@@ -77,6 +77,17 @@ func TestTesterContract(t *testing.T) {
 	if review["valid"] != true || len(review["ready"].([]any)) != 1 {
 		t.Fatal("unexpected plan review")
 	}
+	capabilities := input["capabilities"].(obj)
+	capabilities["evidence"] = []string{"tool_calls", "conversation", "environment_snapshot", "environment_audit"}
+	probes := call(client.ProposeProbes, obj{"profile": updated, "capabilities": capabilities, "limits": limits})
+	probe := probes["cases"].([]any)[0].(obj)
+	if probe["key"] != "PROBE-orders" || probe["state"] != "ready" || fmt.Sprint(probe["tools"]) != "[list_orders]" {
+		t.Fatal("expected read-only discovery")
+	}
+	probeReview := call(client.ValidatePlan, obj{"profile": updated, "capabilities": capabilities, "plan": probes})
+	if probeReview["valid"] != true || fmt.Sprint(probeReview["ready"]) != "[PROBE-orders]" {
+		t.Fatal("unexpected discovery review")
+	}
 	content["goal"] = "Бот только консультирует. Создавать заявки нельзя."
 	restricted := call(client.AnalyzeBrief, input)
 	for _, item := range restricted["requirements"].([]any) {
