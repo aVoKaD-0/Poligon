@@ -1,3 +1,4 @@
+import { lines } from '../v22/report'
 import { useCallback, useState } from 'react'
 import type { Session } from '../api/platform.generated'
 import { PlatformError } from '../api/poligon'
@@ -167,27 +168,27 @@ function SessionEvents({ api, session, revision, view }: {
     api.events(session.project_id, session.id, attempt, signal), [api, session.project_id, session.id, attempt])
   const resource = useLoad(load, revision)
   const records = resource.data?.map(row => {
-    const event = object(row.payload)
-    return { row, event, kind: stringField(event, 'event_kind') || 'Событие' }
-  }).filter(({ kind }) => view === 'Хронология'
-    || (view === 'Диалог' ? kind === 'client.message' || kind === 'agent.message' : kind.startsWith('tool.')))
+    const event = object(row.payload).event_kind ? object(row.payload) : row
+    return { row, event, text: lines(event.payload), kind: stringField(event, 'event_kind') || 'Событие' }
+  }).filter(({ kind, text }) => view === 'Хронология'
+    || (view === 'Диалог' ? text.length > 0 && (kind === 'client.message' || kind === 'agent.message') : kind === 'tool.request'))
 
   return <>
     <DataNotice resource={resource} label="Не удалось загрузить события сессии" />
     {records?.length === 0 && <p className="empty panel">В этом разделе пока нет событий.</p>}
     {records && records.length > 0 && <ol className="timeline panel">
-      {records.map(({ row, event, kind }, index) => {
+      {records.map(({ row, event, kind, text }, index) => {
         const payload = object(event.payload)
         const request = kind === 'tool.request'
         const seq = stringField(row, 'session_seq') ?? String(index + 1)
         const time = stringField(event, 'occurred_at')
-        const eventText = payload.text ?? payload.messages
+        const message = kind === 'agent.message' || kind === 'client.message'
         return <li key={stringField(row, 'producer_event_id') ?? seq}>
           <span className="mono event-time">#{seq}</span>
           <div>
             <strong>{eventNames[kind] ?? kind}</strong>
             {time && <time className="event-at" dateTime={time}>{new Date(time).toLocaleTimeString('ru-RU')}</time>}
-            {eventText !== undefined ? <p className="message-text">{display(eventText)}</p>
+            {message ? text.length ? text.map((line,i)=><p key={i} className="message-text">{line}</p>) : <small>Без текста</small>
               : request ? <>
                 {typeof payload.name === 'string' && <p>{payload.name}</p>}
                 {payload.arguments !== undefined && <pre>{display(payload.arguments)}</pre>}
