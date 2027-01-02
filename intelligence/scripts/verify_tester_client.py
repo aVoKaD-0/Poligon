@@ -1,4 +1,5 @@
 """G0 only: real published Go client, loopback Python server, exact fixture handlers."""
+import argparse
 import os
 from pathlib import Path
 import secrets
@@ -26,6 +27,9 @@ def example(method):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--analyzer", action="store_true", help="Exercise the real local analysis handlers")
+    args = parser.parse_args()
     (ROOT / "output").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "output") as tmp:
         target = Path(tmp)
@@ -34,15 +38,21 @@ def main():
             path = target / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(subprocess.check_output(["git", "show", PLATFORM + ":platform/" + name], cwd=ROOT))
-        (target / "gen/testerv2/probe_test.go").write_bytes((ROOT / "tests/go/tester_probe_test.go.txt").read_bytes())
+        probe = "analyzer_probe_test.go.txt" if args.analyzer else "tester_probe_test.go.txt"
+        (target / "gen/testerv2/probe_test.go").write_bytes((ROOT / "tests/go" / probe).read_bytes())
         cfg = RpcConfig(profile="integration", platform_token=secrets.token_hex(), runner_token=secrets.token_hex())
         token = secrets.token_hex()
-        tester = TesterService(token, target / "jobs.db", {m: example(m) for m in METHODS})
+        if args.analyzer:
+            from poligon_intelligence.analyzer import HANDLERS
+            handlers = HANDLERS
+        else:
+            handlers = {m: example(m) for m in METHODS}
+        tester = TesterService(token, target / "jobs.db", handlers)
         server = build_server(Intelligence(Store(target / "sim.db")), config=cfg, tester=tester)
         port = server.add_insecure_port("127.0.0.1:0")
         server.start()
         try:
-            print("G0 only: real gRPC transport, fixture responses", flush=True)
+            print("I1 local analyzer" if args.analyzer else "G0 only: real gRPC transport, fixture responses", flush=True)
             subprocess.run(["go", "test", "-count=1", "-v", "-run", "^TestTesterContract$", "./gen/testerv2"],
                            cwd=target, check=True, timeout=240, env=dict(os.environ, GOTOOLCHAIN="local",
                            TESTER_SERVICE_TOKEN=token, TESTER_ENDPOINT=f"127.0.0.1:{port}"))

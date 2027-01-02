@@ -248,7 +248,13 @@ def serve(bind=None, db=None, insecure_local=False, provider=None, *, profile="s
     db = db or os.environ.get("INTELLIGENCE_DB") or "output/intelligence.sqlite3"
     if not (bind.startswith("127.0.0.1:") or bind.startswith("[::1]:")):
         raise ValueError("MVP supports local loopback only; deployment TLS/authorization require team integration")
-    server = build_server(Intelligence(Store(db), provider), config=cfg)
+    tester = None
+    if profile == "integration" and os.environ.get("TESTER_SERVICE_TOKEN"):
+        from .analyzer import HANDLERS
+        from .tester_service import TesterService
+        tester = TesterService(os.environ["TESTER_SERVICE_TOKEN"],
+                               os.environ.get("INTELLIGENCE_TESTER_DB") or str(db) + ".tester.sqlite3", HANDLERS)
+    server = build_server(Intelligence(Store(db), provider), config=cfg, tester=tester)
     if not server.add_insecure_port(bind):
         raise OSError("cannot bind Intelligence server")
     server.start()

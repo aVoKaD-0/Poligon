@@ -1,5 +1,7 @@
 # TesterService 2.2 · локальная проверка контрактов G0
 
+Здесь описан исходный этап G0. Теперь можно отдельно включить [анализ требований](ANALYZER-I1.md).
+
 Поставщик сервиса — Intelligence. Единственный вызывающий компонент — Platform.
 За основу взят [коммит Platform e338ca9](https://github.com/aVoKaD-0/Poligon/tree/e338ca9810d2b9f14db6cf6bc81626e87e0d9406/platform/contracts).
 Файлы tester.proto и platform.v2.json совпадают с tester.proto и platform.target.json из ТЗ 2.2.

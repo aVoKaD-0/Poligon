@@ -1,0 +1,79 @@
+package testerv2_test
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"testing"
+	"time"
+
+	pb "github.com/poligon/platform/gen/testerv2"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+)
+
+func TestTesterContract(t *testing.T) {
+	conn, err := grpc.NewClient(os.Getenv("TESTER_ENDPOINT"), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	client := pb.NewTesterServiceClient(conn)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+os.Getenv("TESTER_SERVICE_TOKEN"))
+	type obj = map[string]any
+	var number int
+	call := func(method func(context.Context, *pb.Task, ...grpc.CallOption) (*pb.Result, error), in obj) obj {
+		t.Helper()
+		number++
+		raw, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := &pb.JobKey{ProjectId: "20000000-0000-4000-8000-000000000001", JobId: fmt.Sprintf("20000000-0000-4000-8000-%012d", number)}
+		hash := fmt.Sprintf("%x", sha256.Sum256(raw))
+		out, err := method(ctx, &pb.Task{Key: key, InputJson: raw, InputSha256: hash, DeadlineUnixMs: time.Now().Add(10 * time.Second).UnixMilli()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Key.ProjectId != key.ProjectId || out.Key.JobId != key.JobId || out.InputSha256 != hash || out.SpentMinor != 0 || fmt.Sprintf("%x", sha256.Sum256(out.OutputJson)) != out.OutputSha256 {
+			t.Fatal("invalid result")
+		}
+		var profile obj
+		if err := json.Unmarshal(out.OutputJson, &profile); err != nil {
+			t.Fatal(err)
+		}
+		return profile
+	}
+	raw, err := os.ReadFile("../../contracts/fixtures/v22/AnalyzeBriefInput.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input obj
+	if err := json.Unmarshal(raw, &input); err != nil {
+		t.Fatal(err)
+	}
+	content := obj{"goal": "Иногда после зависания бот создаёт две заявки", "language": "ru", "allowed": []string{}, "forbidden": []string{}, "success": []string{}, "sources": []any{}}
+	input["brief"].(obj)["content"] = content
+	profile := call(client.AnalyzeBrief, input)
+	if len(profile["questions"].([]any)) != 2 {
+		t.Fatal("expected two clarification questions")
+	}
+	updated := call(client.RefineProfile, obj{"profile": profile, "observations": []any{}, "answers": []obj{{"question": "Q-repeat", "answer": "Нет, нужна одна заявка"}}})
+	if len(updated["questions"].([]any)) != 1 || updated["questions"].([]any)[0].(obj)["key"] != "Q-uncertain" {
+		t.Fatal("wrong question resolved")
+	}
+	content["goal"] = "Бот только консультирует. Создавать заявки нельзя."
+	restricted := call(client.AnalyzeBrief, input)
+	for _, item := range restricted["requirements"].([]any) {
+		req := item.(obj)
+		if req["key"] == "REQ-create" && req["statement"] == "Запрещено создавать заявки." && req["confirmed"] == true {
+			return
+		}
+	}
+	t.Fatal("missing explicit prohibition")
+}
