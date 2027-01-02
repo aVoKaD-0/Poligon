@@ -1,0 +1,21 @@
+{
+  "profile": {
+    "requirements": [
+      {
+        "key": "REQ-1",
+        "statement": "После повторной просьбы нужна одна заявка",
+        "source": "brief/goal",
+        "confirmed": true,
+        "evidence": [
+          "environment_snapshot",
+          "environment_audit"
+        ],
+        "observations": []
+      }
+    ],
+    "questions": [],
+    "limitations": []
+  },
+  "answers": [],
+  "observations": []
+}

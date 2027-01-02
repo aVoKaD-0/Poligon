@@ -227,10 +227,18 @@ def integration_issues(data, config):
     return errors
 
 
-def build_server(service, token="", insecure_local=False, *, config=None):
+def build_server(service, token="", insecure_local=False, *, config=None, tester=None):
+    if tester is not None:
+        if not config or config.profile != "integration":
+            raise ValueError("TesterService requires the integration profile")
+        if tester.uses_token(config.runner_token):
+            raise ValueError("Runner must not have TesterService access")
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=8), options=[
         ("grpc.max_receive_message_length", 16 * 1024 * 1024), ("grpc.max_send_message_length", 16 * 1024 * 1024)])
     rpc.add_IntelligenceServiceServicer_to_server(Adapter(service, token, insecure_local, config=config), server)
+    if tester is not None:
+        from poligon.tester.v2 import tester_pb2_grpc
+        tester_pb2_grpc.add_TesterServiceServicer_to_server(tester, server)
     return server
 
 

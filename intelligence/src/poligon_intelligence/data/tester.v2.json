@@ -1,0 +1,1420 @@
+{
+  "components": {
+    "schemas": {
+      "AgentProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "limitations": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "observed_tools": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "requirements",
+          "questions",
+          "limitations"
+        ],
+        "type": "object"
+      },
+      "AnalyzeBriefInput": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/BriefRecord"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitySet"
+          }
+        },
+        "required": [
+          "brief",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "AnalyzeBriefOutput": {
+        "$ref": "#/components/schemas/AgentProfile"
+      },
+      "Answer": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "question": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "ArtifactRef": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "conversation",
+              "tool_calls",
+              "environment_snapshot",
+              "environment_audit",
+              "execution_manifest",
+              "audio_track",
+              "audio_alignment",
+              "assessment",
+              "diagnostics"
+            ]
+          },
+          "mime": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "size_bytes": {
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifact_id",
+          "sha256",
+          "size_bytes",
+          "mime",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Assessment": {
+        "additionalProperties": false,
+        "properties": {
+          "assertions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "actual": {},
+                "applicability": {},
+                "assertion_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "evidence": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artifact_id": {
+                        "format": "uuid",
+                        "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "json_pointer": {
+                        "pattern": "^(/.*)?$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "artifact_id",
+                      "json_pointer"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "expected": {},
+                "reason": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "rule_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "inconclusive",
+                    "error",
+                    "not_applicable"
+                  ]
+                }
+              },
+              "required": [
+                "assertion_id",
+                "rule_id",
+                "required",
+                "status",
+                "reason",
+                "evidence"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "attempt_no": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "completeness": {
+            "type": "object"
+          },
+          "evaluation_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "evaluator_version_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "manifest_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "scores": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "session_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "simulation_validity": {
+            "enum": [
+              "valid",
+              "invalid",
+              "unknown"
+            ]
+          },
+          "usage": {
+            "type": "object"
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail",
+              "inconclusive"
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "project_id",
+          "run_id",
+          "session_id",
+          "attempt_no",
+          "evaluation_id",
+          "evaluator_version_id",
+          "manifest_sha256",
+          "verdict",
+          "simulation_validity",
+          "assertions",
+          "scores",
+          "completeness",
+          "usage"
+        ],
+        "type": "object"
+      },
+      "BriefInput": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptance_owner": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "agent_version_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "allowed": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "budget_minor": {
+            "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "channel": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "current_problem": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "external_model_consent": {
+            "type": "boolean"
+          },
+          "forbidden": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "goal": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "hosting": {
+            "enum": [
+              "cloud",
+              "on_prem"
+            ],
+            "type": "string"
+          },
+          "impact_minor": {
+            "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "language": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "operator_policy": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "region": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFragment"
+            },
+            "maxItems": 40,
+            "minItems": 0,
+            "type": "array"
+          },
+          "success": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "timezone": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "volume_per_month": {
+            "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goal",
+          "language",
+          "allowed",
+          "forbidden",
+          "success",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "BriefRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/BriefInput"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "submitted"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "state",
+          "content"
+        ],
+        "type": "object"
+      },
+      "Budget": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "const": "RUB"
+          },
+          "deadline_seconds": {
+            "maximum": 1800,
+            "minimum": 10,
+            "type": "integer"
+          },
+          "max_calls": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_cost_minor": {
+            "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_sessions": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "max_turns": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currency",
+          "max_cost_minor",
+          "max_turns",
+          "max_calls",
+          "max_sessions",
+          "deadline_seconds"
+        ],
+        "type": "object"
+      },
+      "CapabilitySet": {
+        "additionalProperties": false,
+        "properties": {
+          "environment_version_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "evaluator_version_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "faults": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "initial_orders": {
+            "type": "boolean"
+          },
+          "rules": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "simulator_version_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "environment_version_id",
+          "simulator_version_id",
+          "evaluator_version_id",
+          "tools",
+          "faults",
+          "rules",
+          "initial_orders",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "CheckIssue": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "path": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "path",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ExplainFindingsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "items": {
+              "$ref": "#/components/schemas/MeasuredCase"
+            },
+            "maxItems": 200,
+            "minItems": 0,
+            "type": "array"
+          },
+          "current": {
+            "items": {
+              "$ref": "#/components/schemas/MeasuredCase"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TestPlan"
+          }
+        },
+        "required": [
+          "plan",
+          "current",
+          "baseline"
+        ],
+        "type": "object"
+      },
+      "ExplainFindingsOutput": {
+        "$ref": "#/components/schemas/ResultSummary"
+      },
+      "Finding": {
+        "additionalProperties": false,
+        "properties": {
+          "actual": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "case_key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "artifact_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "locator": {
+                  "description": "Обязательно для blocked и excluded",
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifact_id",
+                "sha256",
+                "locator"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "expected": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "hypothesis": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "recommendation": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "requirement": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "major",
+              "minor",
+              "info"
+            ],
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail",
+              "inconclusive"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_key",
+          "requirement",
+          "expected",
+          "actual",
+          "verdict",
+          "evidence",
+          "severity",
+          "recommendation"
+        ],
+        "type": "object"
+      },
+      "GeneratePlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitySet"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AgentProfile"
+          }
+        },
+        "required": [
+          "profile",
+          "capabilities",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "GeneratePlanOutput": {
+        "$ref": "#/components/schemas/TestPlan"
+      },
+      "MeasuredCase": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
+          "case_key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "session_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_key",
+          "session_id",
+          "assessment",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "PlanCase": {
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "else": {
+              "required": [
+                "reason"
+              ]
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "ready"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "definition"
+              ]
+            }
+          }
+        ],
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/ScenarioDefinition"
+          },
+          "evidence": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "expected": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "goal": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "critical",
+              "normal"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "risk": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "blocked",
+              "excluded"
+            ],
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "requirements",
+          "risk",
+          "priority",
+          "goal",
+          "expected",
+          "evidence",
+          "tools",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PlanReview": {
+        "additionalProperties": false,
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CheckIssue"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/RevisionRef"
+          },
+          "ready": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "uncovered": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "issues",
+          "ready",
+          "uncovered",
+          "valid",
+          "plan"
+        ],
+        "type": "object"
+      },
+      "ProbeRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "case_key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "observation": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "proof": {
+            "enum": [
+              "statement",
+              "tool",
+              "state"
+            ],
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_key",
+          "run_id",
+          "session_id",
+          "observation",
+          "proof",
+          "artifact_ids"
+        ],
+        "type": "object"
+      },
+      "ProposeProbesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitySet"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AgentProfile"
+          }
+        },
+        "required": [
+          "profile",
+          "capabilities",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "ProposeProbesOutput": {
+        "$ref": "#/components/schemas/TestPlan"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "text": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "blocks",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RefineProfileInput": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeRecord"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AgentProfile"
+          }
+        },
+        "required": [
+          "profile",
+          "answers",
+          "observations"
+        ],
+        "type": "object"
+      },
+      "RefineProfileOutput": {
+        "$ref": "#/components/schemas/AgentProfile"
+      },
+      "Requirement": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          },
+          "evidence": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "gap": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "key": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "source": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "statement": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "statement",
+          "source",
+          "confirmed",
+          "evidence",
+          "observations"
+        ],
+        "type": "object"
+      },
+      "ResultSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "fixed": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "limitations": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "proposed_cases": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCase"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          },
+          "regressions": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "findings",
+          "limitations",
+          "proposed_cases",
+          "fixed",
+          "regressions"
+        ],
+        "type": "object"
+      },
+      "RevisionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "ScenarioDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_customer_ref": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "assertions": {
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "business_timezone": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "client_goal": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "client_known_facts": {
+            "type": "object"
+          },
+          "dataset_item_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "environment_version_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "fault_rules": {
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "initial_fixture": {
+            "type": "object"
+          },
+          "limits": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "budget_minor": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "max_client_turns": {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "max_tool_calls": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "session_duration_ms": {
+                "maximum": 1800000,
+                "minimum": 10000,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max_client_turns",
+              "max_tool_calls",
+              "session_duration_ms"
+            ],
+            "type": "object"
+          },
+          "modality": {
+            "enum": [
+              "text",
+              "voice"
+            ]
+          },
+          "schema_version": {
+            "const": 1
+          },
+          "seed_policy": {
+            "type": "object"
+          },
+          "simulator_version_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "template_id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "template_version": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "virtual_clock": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voice_actions": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "dataset_item_id",
+          "title",
+          "modality",
+          "environment_version_id",
+          "template_id",
+          "template_version",
+          "initial_fixture",
+          "actor_customer_ref",
+          "virtual_clock",
+          "business_timezone",
+          "client_goal",
+          "client_known_facts",
+          "simulator_version_id",
+          "fault_rules",
+          "assertions",
+          "limits",
+          "seed_policy"
+        ],
+        "type": "object"
+      },
+      "SourceFragment": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "locator": {
+            "description": "Обязательно для blocked и excluded",
+            "minLength": 1,
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "revision",
+          "locator",
+          "text"
+        ],
+        "type": "object"
+      },
+      "TestPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCase"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "estimate_minor": {
+            "description": "Итоговая оценка в копейках. Если неизвестна, поле отсутствует.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Budget"
+          },
+          "uncovered": {
+            "items": {
+              "description": "Обязательно для blocked и excluded",
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "cases",
+          "uncovered",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "ValidatePlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/CapabilitySet"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/TestPlan"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/AgentProfile"
+          }
+        },
+        "required": [
+          "profile",
+          "plan",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "ValidatePlanOutput": {
+        "$ref": "#/components/schemas/PlanReview"
+      }
+    }
+  },
+  "x-openapi-sha256": "976f98f95fff4b2526744e8b007f8ba62ef296be73d2d891481263c95f707de4",
+  "x-platform": "e338ca9810d2b9f14db6cf6bc81626e87e0d9406",
+  "x-proto-sha256": "83f3a0202461b37cb1059ce1996b00da120281fd06380123ae5213042ce029b8"
+}

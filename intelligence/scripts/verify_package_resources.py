@@ -28,8 +28,10 @@ def main():
             if actual != expected:
                 raise ValueError("packaged catalog bytes differ from pinned resources")
             resources.append({"resource": resource, "sha256": hashlib.sha256(actual).hexdigest()})
-    if len(resources) != 6:
-        raise ValueError("expected three catalog and three worker schema resources")
+        for binding in ("tester_pb2", "tester_pb2_grpc"):
+            archive.getinfo(f"poligon/tester/v2/{binding}.py")
+    if len(resources) != 7:
+        raise ValueError("expected three catalog resources, tester schemas and three worker schemas")
     result = {"result": "passed", "wheel": wheel, "resources": resources}
     (output / "verification.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result))
