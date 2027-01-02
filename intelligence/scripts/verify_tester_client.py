@@ -28,7 +28,7 @@ def example(method):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--analyzer", action="store_true", help="Exercise the real local analysis handlers")
+    parser.add_argument("--analyzer", action="store_true", help="Exercise all six local tester handlers")
     args = parser.parse_args()
     (ROOT / "output").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / "output") as tmp:
@@ -45,7 +45,8 @@ def main():
         if args.analyzer:
             from poligon_intelligence.analyzer import HANDLERS
             from poligon_intelligence.planner import HANDLERS as planner_handlers
-            handlers = {**HANDLERS, **planner_handlers}
+            from poligon_intelligence.findings import explain_findings
+            handlers = {**HANDLERS, **planner_handlers, "ExplainFindings": explain_findings}
         else:
             handlers = {m: example(m) for m in METHODS}
         tester = TesterService(token, target / "jobs.db", handlers)
@@ -53,7 +54,7 @@ def main():
         port = server.add_insecure_port("127.0.0.1:0")
         server.start()
         try:
-            print("I1-I3 local analysis, plans and probes" if args.analyzer else "G0 only: real gRPC transport, fixture responses", flush=True)
+            print("Local tester handlers" if args.analyzer else "G0 only: real gRPC transport, fixture responses", flush=True)
             subprocess.run(["go", "test", "-count=1", "-v", "-run", "^TestTesterContract$", "./gen/testerv2"],
                            cwd=target, check=True, timeout=240, env=dict(os.environ, GOTOOLCHAIN="local",
                            TESTER_SERVICE_TOKEN=token, TESTER_ENDPOINT=f"127.0.0.1:{port}"))

@@ -251,12 +251,14 @@ def serve(bind=None, db=None, insecure_local=False, provider=None, *, profile="s
     tester = None
     if profile == "integration" and os.environ.get("TESTER_SERVICE_TOKEN"):
         from .analyzer import HANDLERS
+        from .findings import explain_findings
         from .planner import handlers as planner_handlers
         from .tester_service import TesterService
         price = os.environ.get("TESTER_SESSION_PRICE_MINOR")
         tester = TesterService(os.environ["TESTER_SERVICE_TOKEN"],
                                os.environ.get("INTELLIGENCE_TESTER_DB") or str(db) + ".tester.sqlite3",
-                               {**HANDLERS, **planner_handlers(int(price) if price else None)})
+                               {**HANDLERS, **planner_handlers(int(price) if price else None),
+                                "ExplainFindings": explain_findings})
     server = build_server(Intelligence(Store(db), provider), config=cfg, tester=tester)
     if not server.add_insecure_port(bind):
         raise OSError("cannot bind Intelligence server")

@@ -88,6 +88,19 @@ func TestTesterContract(t *testing.T) {
 	if probeReview["valid"] != true || fmt.Sprint(probeReview["ready"]) != "[PROBE-orders]" {
 		t.Fatal("unexpected discovery review")
 	}
+	reportJSON, err := os.ReadFile("../../contracts/fixtures/v22/ExplainFindingsInput.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report obj
+	if err := json.Unmarshal(reportJSON, &report); err != nil {
+		t.Fatal(err)
+	}
+	report["current"].([]any)[0].(obj)["assessment"].(obj)["project_id"] = "20000000-0000-4000-8000-000000000001"
+	summary := call(client.ExplainFindings, report)
+	if len(summary["limitations"].([]any)) == 0 || len(summary["findings"].([]any)) != 0 {
+		t.Fatal("expected missing evidence limitation")
+	}
 	content["goal"] = "Бот только консультирует. Создавать заявки нельзя."
 	restricted := call(client.AnalyzeBrief, input)
 	for _, item := range restricted["requirements"].([]any) {
